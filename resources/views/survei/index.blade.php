@@ -18,9 +18,12 @@
         <div class="mt-6 rounded-xl border border-stone-200 bg-white p-4 text-sm text-slate-600">Survei belum dibuka. Silakan kembali saat panitia mengumumkan survei dimulai.</div>
     @endunless
 
-    @error('code')
-        <div class="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">{{ $message }}</div>
-    @enderror
+    @if (! empty($codeError))
+        <div class="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">{{ $codeError }}</div>
+    @endif
+    @if (! empty($notice))
+        <div class="mt-6 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">{{ $notice }}</div>
+    @endif
 
     <div class="mt-6 grid gap-4">
         <form method="POST" action="{{ route('survei.start') }}" class="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
@@ -29,7 +32,7 @@
             <h2 class="font-semibold text-slate-900">Sudah punya kode?</h2>
             <p class="mt-1 text-sm text-slate-500">Masukkan kode yang Anda dapat setelah mengisi Hari 1.</p>
             <div class="mt-4 flex flex-col gap-3 sm:flex-row">
-                <input name="code" value="{{ old('code') }}" placeholder="Contoh: K7PQ3M" autocomplete="off" autocapitalize="characters"
+                <input name="code" value="{{ $oldCode ?? '' }}" placeholder="Contoh: K7PQ3M" autocomplete="off" autocapitalize="characters"
                        class="min-w-0 flex-1 rounded-lg border border-stone-300 px-4 py-2.5 font-mono text-lg uppercase tracking-widest placeholder:font-sans placeholder:text-base placeholder:normal-case placeholder:tracking-normal focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20 focus:outline-none">
                 <button class="rounded-lg bg-teal-700 px-5 py-2.5 font-semibold text-white hover:bg-teal-800">Lanjutkan</button>
             </div>

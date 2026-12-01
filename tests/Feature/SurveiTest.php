@@ -43,13 +43,18 @@ class SurveiTest extends TestCase
         SurveyDay::whereIn('day', $days)->update(['is_open' => true]);
     }
 
+    /** Kirim jawaban satu hari (form membawa hari & kode sendiri, tanpa sesi). */
+    private function submitDay(int $day, ?string $code, array $extra = [], array $override = [], ?array $answers = null)
+    {
+        return $this->post('/isi', $extra + ['day' => $day, 'code' => $code ?? '', 'answers' => $answers ?? $this->answers($day, $override)]);
+    }
+
     private function fillDay(?string $code, int $day, array $extra = [], array $override = []): string
     {
         $this->post('/mulai', $code ? ['mode' => 'lanjut', 'code' => $code] : ['mode' => 'baru'])
-            ->assertRedirect('/isi');
-        $this->get('/isi')->assertOk()->assertSee("Hari $day");
-        $this->post('/isi', $extra + ['answers' => $this->answers($day, $override)])
-            ->assertRedirect('/selesai');
+            ->assertOk()->assertSee("Hari $day");
+        $this->submitDay($day, $code, $extra, $override)
+            ->assertOk()->assertSee("Jawaban Hari $day tersimpan");
 
         return $code ?? Participant::orderByDesc('id')->value('code');
     }
@@ -74,8 +79,10 @@ class SurveiTest extends TestCase
         $this->openDays(1, 2);
 
         // Hari 1: karyawan baru, dapat kode.
-        $code = $this->fillDay(null, 1, ['name' => 'Budi Santoso', 'division' => 'IT Software']);
-        $this->get('/selesai')->assertSee($code)->assertSee('Lanjut isi Hari 2');
+        $this->post('/mulai', ['mode' => 'baru'])->assertOk()->assertSee('Hari 1');
+        $done = $this->submitDay(1, null, ['name' => 'Budi Santoso', 'division' => 'IT Software']);
+        $code = Participant::value('code');
+        $done->assertOk()->assertSee($code)->assertSee('Lanjut isi Hari 2');
 
         // Hari 2 dengan kode, termasuk jawaban lampu merah.
         $this->fillDay($code, 2, [], ['q9' => 'Sering']);
@@ -164,12 +171,16 @@ class SurveiTest extends TestCase
         $code = $this->fillDay(null, 1, ['division' => 'IT Software']);
 
         $this->post('/mulai', ['mode' => 'lanjut', 'code' => $code])
-            ->assertSessionHas('info');
+            ->assertOk()->assertSee('Belum ada hari survei baru');
 
-        $this->post('/mulai', ['mode' => 'lanjut', 'code' => 'ZZZZZZ'])->assertSessionHasErrors('code');
+        // Mengirim ulang Hari 1 untuk kode yang sama ditolak.
+        $this->submitDay(1, $code)->assertOk()->assertSee('Hari 1 untuk kode ini sudah pernah diisi');
+        $this->assertSame(1, Response::count());
+
+        $this->post('/mulai', ['mode' => 'lanjut', 'code' => 'ZZZZZZ'])->assertOk()->assertSee('Kode tidak ditemukan');
 
         SurveyDay::query()->update(['is_open' => false]);
-        $this->post('/mulai', ['mode' => 'baru'])->assertSessionHasErrors('code');
+        $this->post('/mulai', ['mode' => 'baru'])->assertOk()->assertSee('Pengisian Hari 1 sedang ditutup');
     }
 
     public function test_hari_pertama_wajib_divisi_dan_jawaban(): void
@@ -177,15 +188,16 @@ class SurveiTest extends TestCase
         app(ReportVault::class)->setup(self::KEY);
         $this->openDays(1);
 
-        $this->post('/mulai', ['mode' => 'baru']);
         $answers = $this->answers(1);
         unset($answers['q1']);
 
-        $this->post('/isi', ['answers' => $answers])->assertSessionHasErrors(['division', 'answers.q1']);
+        // Form ditampilkan lagi dengan pesan kesalahan, jawaban lain tetap terisi.
+        $this->submitDay(1, null, ['name' => 'Tono'], answers: $answers)->assertOk()
+            ->assertSee('Divisi wajib dijawab')->assertSee('Pertanyaan no. 1 wajib dijawab')->assertSee('value="Tono"', false);
 
         // Pertanyaan "pilih maksimal 2" menolak 3 pilihan.
-        $answers = $this->answers(1, ['q9' => ['Target terlalu tinggi', 'Permintaan mendadak', 'Lainnya']]);
-        $this->post('/isi', ['division' => 'IT Software', 'answers' => $answers])->assertSessionHasErrors('answers.q9');
+        $answers = $this->answers(1, ['q9' => ['Target terlalu tinggi', 'Permintaan mendadak', 'Lainnya'], 'q9_lainnya' => 'x']);
+        $this->submitDay(1, null, ['division' => 'IT Software'], answers: $answers)->assertOk()->assertSee('pilih maksimal 2 jawaban');
         $this->assertSame(0, Response::count());
     }
 
@@ -193,15 +205,14 @@ class SurveiTest extends TestCase
     {
         app(ReportVault::class)->setup(self::KEY);
         $this->openDays(1);
-        $this->post('/mulai', ['mode' => 'baru']);
-
         // Pilih "Lainnya" tanpa isian: ditolak.
         $answers = $this->answers(1, ['q9' => ['Lainnya']]);
-        $this->post('/isi', ['division' => 'Fleet', 'answers' => $answers])->assertSessionHasErrors('answers.q9_lainnya');
+        $this->submitDay(1, null, ['division' => 'Fleet'], answers: $answers)->assertOk()
+            ->assertSee('Isian "Lainnya" pada pertanyaan no. 9 wajib dijawab');
 
         // Dengan isian: tersimpan.
         $answers['q9_lainnya'] = 'Rapat terlalu banyak';
-        $this->post('/isi', ['division' => 'Fleet', 'answers' => $answers])->assertRedirect('/selesai');
+        $this->submitDay(1, null, ['division' => 'Fleet'], answers: $answers)->assertOk()->assertSee('Jawaban Hari 1 tersimpan');
         $code = Participant::value('code');
 
         $this->unlock();
@@ -230,16 +241,40 @@ class SurveiTest extends TestCase
         }
 
         // Tanpa jawaban kesediaan: ditolak.
-        $this->post('/mulai', ['mode' => 'lanjut', 'code' => $code]);
         $answers = $this->answers(6);
         unset($answers['q11']);
-        $this->post('/isi', ['answers' => $answers])->assertSessionHasErrors('answers.q11');
+        $this->submitDay(6, $code, answers: $answers)->assertOk()->assertSee('Pertanyaan no. 11 wajib dijawab');
 
-        $this->post('/isi', ['answers' => $this->answers(6, ['q11' => 'Boleh dilibatkan, tetapi nama saya hanya diketahui Pak Andy'])])
-            ->assertRedirect('/selesai');
+        $this->submitDay(6, $code, [], ['q11' => 'Boleh dilibatkan, tetapi nama saya hanya diketahui Pak Andy'])
+            ->assertOk()->assertSee('seluruh survei');
 
         $this->unlock();
         $this->get("/laporan/karyawan/$code")->assertSee('Nama hanya untuk Pak Andy');
+    }
+
+    public function test_form_tidak_bergantung_pada_sesi(): void
+    {
+        app(ReportVault::class)->setup(self::KEY);
+        $this->openDays(1, 2);
+
+        // Form dibuka, lalu dibiarkan lama sampai sesi hilang: jawaban tetap tersimpan.
+        $this->post('/mulai', ['mode' => 'baru'])->assertOk();
+        $this->flushSession();
+        $this->submitDay(1, null, ['division' => 'Fleet'])->assertOk()->assertSee('Jawaban Hari 1 tersimpan');
+        $code = Participant::value('code');
+
+        // Hari 2 dikirim tanpa pernah membuka halaman awal di sesi yang sama.
+        $this->flushSession();
+        $this->submitDay(2, $code)->assertOk()->assertSee('Jawaban Hari 2 tersimpan');
+        $this->assertSame(2, Response::count());
+
+        // Isian yang diubah-ubah: Hari 2 tanpa kode ditolak.
+        $this->submitDay(2, null)->assertOk()->assertSee('Formulir tidak valid');
+
+        // Hari yang ditutup panitia saat sedang mengisi: pesan jelas, tidak tersimpan.
+        SurveyDay::whereKey(1)->update(['is_open' => false]);
+        $this->submitDay(1, null, ['division' => 'Fleet'])->assertOk()->assertSee('Pengisian Hari 1 sudah ditutup oleh panitia');
+        $this->assertSame(2, Response::count());
     }
 
     public function test_lupa_kunci_dengan_kode_pemulihan(): void

@@ -284,7 +284,7 @@ class SurveyReport
                 foreach ($people as $p) {
                     $text = trim((string) ($p['days'][$d]['answers'][$q['id']] ?? ''));
                     if ($text !== '') {
-                        $items[] = ['code' => $p['code'], 'division' => $p['division'], 'text' => $text];
+                        $items[] = ['code' => $p['code'], 'name' => $p['name'], 'division' => $p['division'], 'text' => $text];
                     }
                 }
                 $open[$d] = ['question' => $q['text'], 'items' => $items];
@@ -315,7 +315,7 @@ class SurveyReport
                     }
                     $other = trim((string) ($p['days'][$d]['answers'][$q['id'].'_lainnya'] ?? ''));
                     if ($other !== '') {
-                        $others[] = ['text' => $other, 'division' => $p['division']];
+                        $others[] = ['text' => $other, 'code' => $p['code'], 'name' => $p['name'], 'division' => $p['division']];
                     }
                 }
                 $out[] = ['day' => $d, 'no' => $i + 1, 'question' => $q, 'counts' => $counts, 'others' => $others];

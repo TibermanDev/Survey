@@ -167,7 +167,7 @@
                         <ul class="mt-2 space-y-2">
                             @foreach ($o['items'] as $item)
                                 <li class="rounded-lg bg-stone-50 px-3 py-2 text-sm">
-                                    <p><span class="whitespace-pre-line">{{ $item['text'] }}</span> <span class="text-xs text-slate-500">· {{ $item['division'] }}</span></p>
+                                    <p><span class="whitespace-pre-line">{{ $item['text'] }}</span> <a href="{{ route('laporan.person', $item['code']) }}" class="text-xs text-slate-500 hover:text-teal-700 hover:underline">· {{ $item['name'] ?? 'Anonim' }} · {{ $item['division'] }}</a></p>
                                 </li>
                             @endforeach
                         </ul>
@@ -201,7 +201,7 @@
                             <p class="text-xs font-medium text-slate-500">Isian "Lainnya":</p>
                             <ul class="mt-1 space-y-1">
                                 @foreach ($c['others'] as $o)
-                                    <li>“{{ $o['text'] }}” <span class="text-xs text-slate-400">· {{ $o['division'] }}</span></li>
+                                    <li>“{{ $o['text'] }}” <a href="{{ route('laporan.person', $o['code']) }}" class="text-xs text-slate-400 hover:text-teal-700 hover:underline">· {{ $o['name'] ?? 'Anonim' }} · {{ $o['division'] }}</a></li>
                                 @endforeach
                             </ul>
                         </div>

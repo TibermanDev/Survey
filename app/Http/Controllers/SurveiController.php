@@ -9,12 +9,14 @@ use App\Services\ReportVault;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 
 class SurveiController extends Controller
 {
     /** Opsi yang memunculkan kolom isian tambahan. */
     public const OTHER = 'Lainnya';
+
 
     public function __construct(private ReportVault $vault) {}
 
@@ -23,11 +25,15 @@ class SurveiController extends Controller
         return in_array($q['type'], ['choice', 'multi'], true) && in_array(self::OTHER, $q['options'] ?? [], true);
     }
 
+    /*
+     * Alur pengisian karyawan TIDAK memakai sesi: hari dan kode dibawa di dalam
+     * form itu sendiri, sehingga form boleh dibiarkan terbuka selama apa pun
+     * tanpa "timeout". Setiap kiriman diperiksa ulang di server.
+     */
+
     public function index()
     {
-        return view('survei.index', [
-            'anyOpen' => SurveyDay::where('is_open', true)->exists(),
-        ]);
+        return $this->home();
     }
 
     /** Karyawan memasukkan kode (lanjut) atau mulai baru dari Hari 1. */
@@ -35,18 +41,17 @@ class SurveiController extends Controller
     {
         if ($request->input('mode') === 'baru') {
             if (! SurveyDay::isOpen(1)) {
-                return back()->withErrors(['code' => 'Pengisian Hari 1 sedang ditutup, jadi belum bisa memulai kode baru. Silakan hubungi panitia.']);
+                return $this->home(codeError: 'Pengisian Hari 1 sedang ditutup, jadi belum bisa memulai kode baru. Silakan hubungi panitia.');
             }
-            $request->session()->put('survei', ['code' => null, 'day' => 1]);
 
-            return redirect()->route('survei.form');
+            return $this->showForm(1, null);
         }
 
         $code = Participant::normalizeCode($request->input('code'));
         $participant = $code !== '' ? Participant::where('code', $code)->first() : null;
 
         if (! $participant) {
-            return back()->withInput()->withErrors(['code' => 'Kode tidak ditemukan. Periksa lagi penulisannya. Jika Anda lupa kode, pilih "Mulai dari Hari 1".']);
+            return $this->home(codeError: 'Kode tidak ditemukan. Periksa lagi penulisannya. Jika Anda lupa kode, pilih "Mulai dari Hari 1".', oldCode: $code);
         }
 
         $day = $this->nextOpenDay($participant);
@@ -55,42 +60,46 @@ class SurveiController extends Controller
                 ? 'Anda sudah menyelesaikan seluruh survei (Hari 1–6). Terima kasih banyak!'
                 : 'Belum ada hari survei baru yang dibuka untuk Anda. Silakan coba lagi saat survei hari berikutnya dibuka.';
 
-            return back()->withInput()->with('info', $message);
+            return $this->home(notice: $message, oldCode: $code);
         }
 
-        $request->session()->put('survei', ['code' => $participant->code, 'day' => $day]);
-
-        return redirect()->route('survei.form');
+        return $this->showForm($day, $participant->code);
     }
 
-    public function form(Request $request)
+    /** Alamat lama (/isi dan /selesai lewat GET): arahkan ke halaman awal. */
+    public function form()
     {
-        $state = $request->session()->get('survei');
-        if (! $state || ! SurveyDay::isOpen($state['day'])) {
-            return redirect()->route('survei.index')->with('info', $state ? 'Pengisian hari ini sudah ditutup.' : null);
-        }
-
-        return view('survei.form', [
-            'dayNumber' => $state['day'],
-            'day' => config("survei.days.{$state['day']}"),
-            'code' => $state['code'],
-            'isNew' => $state['code'] === null,
-        ]);
+        return redirect()->route('survei.index');
     }
 
     public function submit(Request $request)
     {
-        $state = $request->session()->get('survei');
-        if (! $state || ! SurveyDay::isOpen($state['day'])) {
-            return redirect()->route('survei.index')->with('info', 'Pengisian hari ini sudah ditutup.');
+        $dayNumber = (int) $request->input('day');
+        $code = Participant::normalizeCode($request->input('code')) ?: null;
+        $day = config("survei.days.$dayNumber");
+        $isNew = $code === null;
+
+        // Periksa ulang semua hal yang dulu disimpan di sesi.
+        if (! $day || ($isNew && $dayNumber !== 1)) {
+            return $this->home(codeError: 'Formulir tidak valid. Silakan mulai lagi dari halaman ini.');
+        }
+        $participant = $isNew ? null : Participant::where('code', $code)->first();
+        if (! $isNew && ! $participant) {
+            return $this->home(codeError: 'Kode tidak ditemukan. Silakan masukkan kode Anda lagi.', oldCode: $code);
+        }
+        if (! SurveyDay::isOpen($dayNumber)) {
+            return $this->home(notice: "Pengisian Hari $dayNumber sudah ditutup oleh panitia, jadi jawaban belum tersimpan. Silakan hubungi panitia.");
+        }
+        if ($participant && $participant->responses()->where('day', $dayNumber)->exists()) {
+            return $this->home(notice: "Hari $dayNumber untuk kode ini sudah pernah diisi.", oldCode: $code);
         }
 
-        $dayNumber = $state['day'];
-        $day = config("survei.days.$dayNumber");
-        $isNew = $state['code'] === null;
-
         [$rules, $attributes] = $this->rules($day, $isNew, $request);
-        $data = $request->validate($rules, $this->messages(), $attributes);
+        $validator = Validator::make($request->all(), $rules, $this->messages(), $attributes);
+        if ($validator->fails()) {
+            return $this->showForm($dayNumber, $code, $validator->errors(), $request->all());
+        }
+        $data = $validator->validated();
 
         $payload = ['answers' => []];
         if ($isNew) {
@@ -111,14 +120,12 @@ class SurveiController extends Controller
         }
 
         try {
-            $participant = DB::transaction(function () use ($state, $isNew, $dayNumber, $payload) {
+            $participant = DB::transaction(function () use ($participant, $dayNumber, $payload) {
                 // Enkripsi di dalam transaksi agar tidak bentrok saat kunci sementara
                 // sedang dipindah ke kunci Pak Andy.
                 $encrypted = $this->vault->encrypt($payload);
 
-                $participant = $isNew
-                    ? Participant::create(['code' => Participant::generateCode()])
-                    : Participant::where('code', $state['code'])->firstOrFail();
+                $participant ??= Participant::create(['code' => Participant::generateCode()]);
 
                 Response::create([
                     'participant_id' => $participant->id,
@@ -129,33 +136,45 @@ class SurveiController extends Controller
                 return $participant;
             });
         } catch (UniqueConstraintViolationException) {
-            $request->session()->forget('survei');
-
-            return redirect()->route('survei.index')->with('info', "Hari $dayNumber untuk kode ini sudah pernah diisi.");
+            return $this->home(notice: "Hari $dayNumber untuk kode ini sudah pernah diisi.", oldCode: $code);
         }
 
-        $request->session()->forget('survei');
-        $request->session()->put('survei_selesai', ['code' => $participant->code, 'day' => $dayNumber]);
-
-        return redirect()->route('survei.done');
+        // Halaman "terima kasih" langsung ditampilkan (tanpa sesi).
+        return view('survei.done', [
+            'code' => $participant->code,
+            'dayNumber' => $dayNumber,
+            'showHelp' => ! empty(config("survei.days.$dayNumber.show_help")),
+            'nextDay' => $this->nextOpenDay($participant),
+            'finished' => $participant->nextDay() === null,
+        ]);
     }
 
-    public function done(Request $request)
+    public function done()
     {
-        $state = $request->session()->get('survei_selesai');
-        if (! $state) {
-            return redirect()->route('survei.index');
-        }
+        return redirect()->route('survei.index');
+    }
 
-        $participant = Participant::where('code', $state['code'])->first();
-
-        return view('survei.done', [
-            'code' => $state['code'],
-            'dayNumber' => $state['day'],
-            'showHelp' => ! empty(config("survei.days.{$state['day']}.show_help")),
-            'nextDay' => $participant ? $this->nextOpenDay($participant) : null,
-            'finished' => $participant && $participant->nextDay() === null,
+    private function home(?string $codeError = null, ?string $notice = null, ?string $oldCode = null)
+    {
+        return view('survei.index', [
+            'anyOpen' => SurveyDay::where('is_open', true)->exists(),
+            'codeError' => $codeError,
+            'notice' => $notice,
+            'oldCode' => $oldCode,
         ]);
+    }
+
+    private function showForm(int $dayNumber, ?string $code, $errors = null, array $old = [])
+    {
+        $view = view('survei.form', [
+            'dayNumber' => $dayNumber,
+            'day' => config("survei.days.$dayNumber"),
+            'code' => $code,
+            'isNew' => $code === null,
+            'oldInput' => $old,
+        ]);
+
+        return $errors ? $view->withErrors($errors) : $view;
     }
 
     /** Hari terkecil yang belum diisi dan sedang dibuka. */
