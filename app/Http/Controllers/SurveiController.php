@@ -143,7 +143,6 @@ class SurveiController extends Controller
         return view('survei.done', [
             'code' => $participant->code,
             'dayNumber' => $dayNumber,
-            'showHelp' => ! empty(config("survei.days.$dayNumber.show_help")),
             'nextDay' => $this->nextOpenDay($participant),
             'finished' => $participant->nextDay() === null,
         ]);

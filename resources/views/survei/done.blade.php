@@ -24,12 +24,6 @@
         </p>
     @endif
 
-    @if ($showHelp)
-        <div class="mt-6 rounded-2xl border border-rose-200 bg-rose-50 p-5 text-left text-sm text-rose-900">
-            {{ config('survei.help_text') }}
-        </div>
-    @endif
-
     @if ($nextDay)
         <form method="POST" action="{{ route('survei.start') }}" class="mt-8">
             @csrf

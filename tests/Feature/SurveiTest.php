@@ -247,11 +247,11 @@ class SurveiTest extends TestCase
         unset($answers['q11']);
         $this->submitDay(6, $code, answers: $answers)->assertOk()->assertSee('Pertanyaan no. 11 wajib dijawab');
 
-        $this->submitDay(6, $code, [], ['q11' => 'Boleh dilibatkan, tetapi nama saya hanya diketahui Pak Andy'])
+        $this->submitDay(6, $code, [], ['q11' => 'Boleh dilibatkan, tetapi nama saya hanya diketahui Direksi'])
             ->assertOk()->assertSee('seluruh survei');
 
         $this->unlock();
-        $this->get("/laporan/karyawan/$code")->assertSee('Nama hanya untuk Pak Andy');
+        $this->get("/laporan/karyawan/$code")->assertSee('Nama hanya untuk Direksi');
     }
 
     public function test_form_tidak_bergantung_pada_sesi(): void
@@ -301,6 +301,23 @@ class SurveiTest extends TestCase
         // Dikelompokkan per divisi.
         $this->get('/laporan/pertanyaan?hari=2&kelompok=1')->assertOk()->assertSee('Fleet')->assertSee('Sering')->assertSee('Rani');
         $this->get('/laporan/pertanyaan?hari=1&kelompok=1')->assertSee('Joko')->assertSee('Rani');
+    }
+
+    public function test_jawaban_lama_dengan_sebutan_pak_andy_tetap_terhitung(): void
+    {
+        $vault = app(ReportVault::class);
+        $vault->setup(self::KEY);
+
+        // Jawaban yang masuk sebelum sebutan diganti menjadi "Direksi".
+        $p = Participant::create(['code' => 'LAMA22']);
+        Response::create(['participant_id' => $p->id, 'day' => 1, 'payload' => $vault->encrypt(['name' => 'Lama', 'division' => 'Fleet', 'answers' => $this->answers(1)])]);
+        Response::create(['participant_id' => $p->id, 'day' => 6, 'payload' => $vault->encrypt(['answers' => $this->answers(6, [
+            'q11' => 'Boleh dilibatkan, tetapi nama saya hanya diketahui Pak Andy',
+        ])])]);
+
+        $this->unlock();
+        $this->get('/laporan/karyawan/LAMA22')->assertSee('Nama hanya untuk Direksi');
+        $this->get('/laporan/pertanyaan?hari=6')->assertSee('hanya diketahui Direksi')->assertDontSee('hanya diketahui Pak Andy');
     }
 
     public function test_lupa_kunci_dengan_kode_pemulihan(): void

@@ -33,6 +33,20 @@ class SurveyReport
         };
     }
 
+    /** Samakan jawaban lama dengan teks pilihan terbaru (lihat 'aliases' di config/survei.php). */
+    public static function applyAliases(int $day, array $answers): array
+    {
+        foreach (self::day($day)['questions'] as $q) {
+            if (empty($q['aliases']) || ! isset($answers[$q['id']])) {
+                continue;
+            }
+            $map = fn ($v) => is_string($v) ? ($q['aliases'][$v] ?? $v) : $v;
+            $answers[$q['id']] = is_array($answers[$q['id']]) ? array_map($map, $answers[$q['id']]) : $map($answers[$q['id']]);
+        }
+
+        return $answers;
+    }
+
     /** Label singkat untuk jawaban "bersedia nama disebutkan" (Hari 6). */
     public static function consentBadge(?string $value): ?array
     {
@@ -42,7 +56,7 @@ class SurveyReport
 
         return match (true) {
             str_starts_with($value, 'Ya') => ['label' => 'Nama boleh disebutkan', 'class' => 'bg-emerald-100 text-emerald-800'],
-            str_starts_with($value, 'Boleh') => ['label' => 'Nama hanya untuk Pak Andy', 'class' => 'bg-amber-100 text-amber-800'],
+            str_starts_with($value, 'Boleh') => ['label' => 'Nama hanya untuk Direksi', 'class' => 'bg-amber-100 text-amber-800'],
             default => ['label' => 'Ingin tetap anonim', 'class' => 'bg-slate-200 text-slate-700'],
         };
     }
@@ -119,7 +133,7 @@ class SurveyReport
                 $people[$code]['division'] = $data['division'] ?? null;
             }
 
-            $answers = $data['answers'] ?? [];
+            $answers = self::applyAliases($r->day, $data['answers'] ?? []);
             $people[$code]['days'][$r->day] = [
                 'answers' => $answers,
                 'score' => self::dayScore($r->day, $answers),
@@ -207,7 +221,7 @@ class SurveyReport
         }
 
         if ($r['contacts']) {
-            $items[] = ['tone' => 'info', 'text' => count($r['contacts']).' karyawan bersedia dihubungi langsung oleh Pak Andy.'];
+            $items[] = ['tone' => 'info', 'text' => count($r['contacts']).' karyawan bersedia dihubungi langsung oleh Direksi.'];
         }
 
         return $items;

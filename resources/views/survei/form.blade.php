@@ -40,7 +40,7 @@
                         <span class="text-sm font-medium text-slate-700">Nama <span class="font-normal text-slate-400">(opsional)</span></span>
                         <input name="name" value="{{ $oldv('name') }}" maxlength="100" placeholder="Boleh dikosongkan"
                                class="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20 focus:outline-none">
-                        <span class="mt-1 block text-xs text-slate-500">Mengisi nama memudahkan Pak Andy menindaklanjuti, tetapi tidak wajib.</span>
+                        <span class="mt-1 block text-xs text-slate-500">Mengisi nama memudahkan Direksi menindaklanjuti, tetapi tidak wajib.</span>
                     </label>
                     <label class="block">
                         <span class="text-sm font-medium text-slate-700">Divisi <span class="text-red-600">*</span></span>
@@ -147,12 +147,6 @@
                 @error($key) <p class="mt-2 text-sm text-red-600">{{ $message }}</p> @enderror
             </fieldset>
         @endforeach
-
-        @if (! empty($day['show_help']))
-            <div class="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-900">
-                {{ config('survei.help_text') }}
-            </div>
-        @endif
 
         <div class="flex flex-col-reverse items-stretch gap-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
             <a href="{{ route('survei.index') }}" class="text-center text-sm text-slate-500 hover:text-slate-700">Batal</a>

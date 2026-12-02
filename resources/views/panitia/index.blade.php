@@ -20,12 +20,12 @@
 
 <div class="mt-6 rounded-2xl border p-4 text-sm {{ $ownerKey ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-amber-300 bg-amber-50 text-amber-900' }}">
     @if ($ownerKey)
-        Kunci laporan Pak Andy sudah dibuat pada {{ \Illuminate\Support\Carbon::parse($vaultCreatedAt)->translatedFormat('d F Y, H:i') }}. Hanya Pak Andy yang bisa membaca jawaban.
+        Kunci laporan Direksi sudah dibuat pada {{ \Illuminate\Support\Carbon::parse($vaultCreatedAt)->translatedFormat('d F Y, H:i') }}. Hanya Direksi yang bisa membaca jawaban.
     @elseif ($temporaryKey)
-        <strong>Jawaban masih memakai kunci sementara.</strong> Jawaban tetap terenkripsi, tetapi sampai Pak Andy membuat kuncinya, pengelola server secara teknis masih bisa membukanya.
-        Minta Pak Andy segera membuka <span class="font-mono">{{ route('laporan.index') }}</span> dan membuat kuncinya. Semua jawaban akan otomatis dipindah ke kunci beliau.
+        <strong>Jawaban masih memakai kunci sementara.</strong> Jawaban tetap terenkripsi, tetapi sampai Direksi membuat kuncinya, pengelola server secara teknis masih bisa membukanya.
+        Minta Direksi segera membuka <span class="font-mono">{{ route('laporan.index') }}</span> dan membuat kuncinya. Semua jawaban akan otomatis dipindah ke kunci Direksi.
     @else
-        <strong>Kunci laporan Pak Andy belum dibuat.</strong> Survei tetap bisa dibuka; jawaban akan dienkripsi dengan kunci sementara sampai Pak Andy membuat kuncinya di <span class="font-mono">{{ route('laporan.index') }}</span>.
+        <strong>Kunci laporan Direksi belum dibuat.</strong> Survei tetap bisa dibuka; jawaban akan dienkripsi dengan kunci sementara sampai Direksi membuat kuncinya di <span class="font-mono">{{ route('laporan.index') }}</span>.
     @endif
 </div>
 

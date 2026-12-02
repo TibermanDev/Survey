@@ -5,13 +5,13 @@
 <div class="mx-auto max-w-xl">
     <h1 class="text-2xl font-bold text-slate-900 sm:text-3xl">Survei Kesehatan Mental Karyawan</h1>
     <p class="mt-3 text-slate-600">
-        Survei ini dibuat atas permintaan langsung Pak Andy untuk memahami kondisi dan kesejahteraan karyawan.
+        Survei ini dibuat atas permintaan langsung Direksi untuk memahami kondisi dan kesejahteraan karyawan.
         Pengisian sekitar 2–3 menit per hari, selama 6 hari.
     </p>
 
     <div class="mt-5 flex gap-3 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-900">
         <svg viewBox="0 0 24 24" class="mt-0.5 size-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-        <p>Jawaban Anda dikunci (dienkripsi) dan <strong>hanya bisa dibuka oleh Pak Andy</strong>. Management, atasan, maupun panitia tidak dapat membacanya. Nama boleh dikosongkan.</p>
+        <p>Jawaban Anda dikunci (dienkripsi) dan <strong>hanya bisa dibuka oleh Direksi</strong>. Management, atasan, maupun panitia tidak dapat membacanya. Nama boleh dikosongkan.</p>
     </div>
 
     @unless ($anyOpen)

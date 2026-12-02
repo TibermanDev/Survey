@@ -61,8 +61,6 @@ return [
         5 => 'Sangat setuju',
     ],
 
-    'help_text' => 'Jika Anda sedang merasa sangat berat atau terpikir untuk menyakiti diri sendiri, Anda tidak sendirian. Hubungi layanan SEJIWA di 119 ext. 8 (gratis), atau datang ke puskesmas/rumah sakit terdekat. Anda juga boleh menghubungi Pak Andy secara langsung.',
-
     'days' => [
 
         1 => [
@@ -173,15 +171,17 @@ return [
                 ['id' => 'q7', 'type' => 'likert', 'text' => 'Saya masih ingin bekerja di perusahaan ini 1 tahun ke depan.'],
                 ['id' => 'q8', 'type' => 'multi', 'text' => 'Jenis dukungan apa yang paling Anda butuhkan? (boleh pilih lebih dari satu)',
                     'options' => ['Konseling/psikolog', 'Pengurangan beban kerja', 'Fleksibilitas jam kerja', 'Pelatihan manajemen stres', 'Perbaikan komunikasi dengan atasan', 'Lainnya']],
-                ['id' => 'q9', 'type' => 'contact', 'text' => 'Bersediakah Anda dihubungi langsung oleh Pak Andy untuk tindak lanjut?'],
+                ['id' => 'q9', 'type' => 'contact', 'text' => 'Bersediakah Anda dihubungi langsung oleh Direksi untuk tindak lanjut?'],
                 ['id' => 'q10', 'type' => 'text', 'text' => 'Pesan atau masukan lain yang ingin Anda sampaikan?'],
                 ['id' => 'q11', 'type' => 'choice', 'consent' => true,
-                    'text' => 'Jika masalah yang Anda sampaikan akan ditindaklanjuti atau diproses oleh Pak Andy, apakah Anda bersedia nama Anda disebutkan atau dilibatkan?',
+                    'text' => 'Jika masalah yang Anda sampaikan akan ditindaklanjuti atau diproses oleh Direksi, apakah Anda bersedia nama Anda disebutkan atau dilibatkan?',
                     'options' => [
                         'Ya, nama saya boleh disebutkan dan saya bersedia dilibatkan',
-                        'Boleh dilibatkan, tetapi nama saya hanya diketahui Pak Andy',
+                        'Boleh dilibatkan, tetapi nama saya hanya diketahui Direksi',
                         'Tidak, saya ingin tetap anonim',
-                    ]],
+                    ],
+                    // Jawaban lama (sebelum sebutan diganti) tetap dihitung sebagai pilihan baru.
+                    'aliases' => ['Boleh dilibatkan, tetapi nama saya hanya diketahui Pak Andy' => 'Boleh dilibatkan, tetapi nama saya hanya diketahui Direksi']],
             ],
         ],
 

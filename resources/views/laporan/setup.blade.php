@@ -6,7 +6,7 @@
 <x-key-card>
     <h1 class="text-xl font-bold text-slate-900">Buat kunci laporan</h1>
     <p class="mt-2 text-sm text-slate-600">
-        Halaman ini untuk <strong>Pak Andy</strong>. Kunci ini satu-satunya cara membuka hasil survei.
+        Halaman ini untuk <strong>Direksi</strong>. Kunci ini satu-satunya cara membuka hasil survei.
         Seluruh jawaban karyawan akan dikunci dengan kunci ini, sehingga panitia maupun pembuat sistem tidak bisa membacanya.
     </p>
     @if ($pending > 0)
