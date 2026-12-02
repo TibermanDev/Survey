@@ -105,34 +105,6 @@
 </section>
 @endif
 
-{{-- 4. Per divisi --}}
-<section class="mt-6 break-inside-avoid">
-    <h2 class="text-lg font-bold text-slate-900">Kondisi per divisi</h2>
-    <p class="mt-1 text-sm text-slate-500">Diurutkan dari skor terendah. Angka adalah skor 1–5, warna menunjukkan kategori.</p>
-    <div class="mt-3 overflow-x-auto rounded-2xl border border-stone-200 bg-white shadow-sm">
-        <table class="w-full min-w-[760px] text-left text-sm">
-            <thead class="bg-stone-100 text-slate-600">
-                <tr>
-                    <th class="px-4 py-3 font-medium">Divisi</th>
-                    <th class="px-3 py-3 text-right font-medium">Orang</th>
-                    @foreach ($r['days'] as $s) <th class="px-2 py-3 text-center font-medium">{{ $s['short'] }}</th> @endforeach
-                    <th class="px-3 py-3 text-center font-semibold text-slate-800">Keseluruhan</th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-stone-200">
-                @foreach (collect($r['divisions'])->sortBy(fn ($d) => $d['avg'] ?? 99) as $name => $div)
-                    <tr>
-                        <td class="px-4 py-2 font-medium">{{ $name }}</td>
-                        <td class="px-3 py-2 text-right tabular-nums text-slate-500">{{ $div['count'] }}</td>
-                        @foreach ($div['days'] as $v) <td class="px-2 py-2 text-center"><x-score :value="$v" /></td> @endforeach
-                        <td class="px-3 py-2 text-center"><x-score :value="$div['avg']" /></td>
-                    </tr>
-                @endforeach
-            </tbody>
-        </table>
-    </div>
-</section>
-
 {{-- 5. Detail (dilipat) --}}
 <section class="mt-8 space-y-3 print:hidden">
     @if ($r['contacts'])

@@ -93,6 +93,28 @@ class LaporanController extends Controller
         return view('laporan.summary', ['r' => $this->report->build($this->secret($request))]);
     }
 
+    /** Rincian jawaban per soal, per topik (hari), bisa difilter atau dikelompokkan per divisi. */
+    public function questions(Request $request)
+    {
+        $r = $this->report->build($this->secret($request));
+
+        $dayNumber = (int) $request->query('hari', 1);
+        if (! config("survei.days.$dayNumber")) {
+            $dayNumber = 1;
+        }
+        $division = $request->query('divisi');
+        $division = is_string($division) && isset($r['divisions'][$division]) ? $division : null;
+        $grouped = $division === null && $request->boolean('kelompok');
+
+        return view('laporan.questions', [
+            'r' => $r,
+            'dayNumber' => $dayNumber,
+            'division' => $division,
+            'grouped' => $grouped,
+            'items' => $this->report->questionBreakdown($r['people'], $dayNumber, $division),
+        ]);
+    }
+
     public function people(Request $request)
     {
         return view('laporan.people', ['r' => $this->report->build($this->secret($request))]);

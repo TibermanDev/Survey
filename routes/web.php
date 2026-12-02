@@ -28,6 +28,7 @@ Route::prefix('laporan')->name('laporan.')->middleware('cache.headers:no_store;p
     Route::get('/lupa', [LaporanController::class, 'forgotForm'])->name('forgot');
     Route::post('/lupa', [LaporanController::class, 'forgot'])->name('forgot.submit')->middleware('throttle:kunci');
     Route::get('/ringkasan', [LaporanController::class, 'summary'])->name('summary');
+    Route::get('/pertanyaan', [LaporanController::class, 'questions'])->name('questions');
     Route::get('/karyawan', [LaporanController::class, 'people'])->name('people');
     Route::get('/karyawan/{code}', [LaporanController::class, 'person'])->name('person');
     Route::get('/ganti-kunci', [LaporanController::class, 'changeKeyForm'])->name('change-key');

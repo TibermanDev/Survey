@@ -218,6 +218,8 @@ class SurveiTest extends TestCase
         $this->unlock();
         $this->get("/laporan/karyawan/$code")->assertSee('Rapat terlalu banyak');
         $this->get('/laporan/ringkasan')->assertSee('Rapat terlalu banyak');
+        $this->get('/laporan/pertanyaan?hari=1&kelompok=1')->assertSee('Rapat terlalu banyak');
+        $this->get('/laporan/pertanyaan?hari=1')->assertSee('Rapat terlalu banyak');
     }
 
     public function test_divisi_yang_tidak_dipilih_tampil_sebagai_tidak_disebutkan(): void
@@ -275,6 +277,30 @@ class SurveiTest extends TestCase
         SurveyDay::whereKey(1)->update(['is_open' => false]);
         $this->submitDay(1, null, ['division' => 'Fleet'])->assertOk()->assertSee('Pengisian Hari 1 sudah ditutup oleh panitia');
         $this->assertSame(2, Response::count());
+    }
+
+    public function test_rincian_per_pertanyaan_dan_jumlah_pengisi_per_hari(): void
+    {
+        app(ReportVault::class)->setup(self::KEY);
+        $this->openDays(1, 2);
+        $a = $this->fillDay(null, 1, ['name' => 'Rani', 'division' => 'Fleet'], ['q1' => 2]);
+        $this->fillDay(null, 1, ['name' => 'Joko', 'division' => 'Sales'], ['q1' => 5]);
+        $this->fillDay($a, 2, [], ['q9' => 'Sering']);
+
+        $this->unlock();
+        $this->get('/laporan/ringkasan')->assertSee('Jumlah pengisi per hari: Hari 1: 2 orang · Hari 2: 1 orang')
+            ->assertDontSee('Kondisi per divisi');
+
+        // Soal 1 Hari 1: siapa menjawab apa.
+        $this->get('/laporan/pertanyaan?hari=1')->assertOk()
+            ->assertSee('Soal 1.')->assertSee('2 · Tidak setuju')->assertSee('Rani · Fleet')->assertSee('Joko · Sales');
+
+        // Filter satu divisi.
+        $this->get('/laporan/pertanyaan?hari=1&divisi=Fleet')->assertSee('Rani · Fleet')->assertDontSee('Joko · Sales');
+
+        // Dikelompokkan per divisi.
+        $this->get('/laporan/pertanyaan?hari=2&kelompok=1')->assertOk()->assertSee('Fleet')->assertSee('Sering')->assertSee('Rani');
+        $this->get('/laporan/pertanyaan?hari=1&kelompok=1')->assertSee('Joko')->assertSee('Rani');
     }
 
     public function test_lupa_kunci_dengan_kode_pemulihan(): void

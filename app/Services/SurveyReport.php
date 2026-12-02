@@ -175,6 +175,8 @@ class SurveyReport
         $people = $r['people'];
         $finished = count(array_filter($people, fn ($p) => count($p['days']) === 6));
         $items[] = ['tone' => 'info', 'text' => count($people)." karyawan sudah mengisi survei, $finished di antaranya sudah menyelesaikan ke-6 hari."];
+        $perDay = implode(' · ', array_map(fn ($d, $s) => "Hari $d: {$s['count']} orang", array_keys($r['days']), $r['days']));
+        $items[] = ['tone' => 'info', 'text' => "Jumlah pengisi per hari: $perDay."];
 
         $topics = array_filter($r['days'], fn ($d) => $d['avg'] !== null);
         uasort($topics, fn ($a, $b) => $a['avg'] <=> $b['avg']);
@@ -209,6 +211,72 @@ class SurveyReport
         }
 
         return $items;
+    }
+
+    /**
+     * Rincian jawaban per soal untuk satu hari (topik): siapa menjawab apa,
+     * jumlah per pilihan, dan jumlah per divisi. $division = null berarti semua divisi.
+     */
+    public function questionBreakdown(array $people, int $dayNumber, ?string $division = null): array
+    {
+        $day = self::day($dayNumber);
+        if ($division !== null) {
+            $people = array_filter($people, fn ($p) => $p['division'] === $division);
+        }
+        $people = array_filter($people, fn ($p) => isset($p['days'][$dayNumber]));
+
+        $result = [];
+        foreach ($day['questions'] as $i => $q) {
+            $options = match ($q['type']) {
+                'likert' => collect(config('survei.likert_labels'))->mapWithKeys(fn ($l, $v) => [(string) $v => "$v · $l"])->all(),
+                'choice', 'multi' => array_combine($q['options'], $q['options']),
+                'contact' => ['Ya' => 'Ya', 'Tidak' => 'Tidak'],
+                default => [],
+            };
+
+            $rows = array_fill_keys(array_keys($options), []);
+            $byDivision = [];
+            $texts = [];
+
+            foreach ($people as $p) {
+                $answers = $p['days'][$dayNumber]['answers'];
+                $value = $answers[$q['id']] ?? null;
+                $who = ['code' => $p['code'], 'name' => $p['name'], 'division' => $p['division']];
+
+                if ($q['type'] === 'text') {
+                    if (trim((string) $value) !== '') {
+                        $texts[] = $who + ['text' => trim((string) $value)];
+                    }
+
+                    continue;
+                }
+
+                $extra = trim((string) ($answers[$q['id'].'_lainnya'] ?? $answers[$q['id'].'_kontak'] ?? ''));
+                foreach ((array) $value as $one) {
+                    $key = (string) $one;
+                    if (! array_key_exists($key, $rows)) {
+                        continue;
+                    }
+                    $entry = $who + ['note' => ($key === 'Lainnya' || $key === 'Ya') ? $extra : ''];
+                    $rows[$key][] = $entry;
+                    // Simpan siapa saja (bukan hanya jumlah) agar nama & isian "Lainnya" bisa ditampilkan per divisi.
+                    $byDivision[$p['division']][$key][] = $entry;
+                }
+            }
+            ksort($byDivision);
+
+            $result[] = [
+                'no' => $i + 1,
+                'question' => $q,
+                'options' => $options,
+                'rows' => $rows,
+                'byDivision' => $byDivision,
+                'texts' => $texts,
+                'answered' => count($people),
+            ];
+        }
+
+        return $result;
     }
 
     private function dayStats(array $people): array
