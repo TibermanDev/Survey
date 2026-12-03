@@ -11,7 +11,7 @@ class Response extends Model
 
     protected function casts(): array
     {
-        return ['day' => 'integer'];
+        return ['day' => 'integer', 'revised_at' => 'datetime'];
     }
 
     public function participant(): BelongsTo

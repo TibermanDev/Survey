@@ -60,7 +60,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 px-5 py-3">
             <h2 class="font-semibold text-slate-900">Hari {{ $d }}: {{ $day['title'] }}</h2>
             @isset($p['days'][$d])
-                <span class="text-xs text-slate-500">Diisi {{ $p['days'][$d]['submitted_at']->translatedFormat('d M Y, H:i') }}</span>
+                <span class="text-xs text-slate-500">Diisi {{ $p['days'][$d]['submitted_at']->translatedFormat('d M Y, H:i') }}@if ($p['days'][$d]['revised_at'] ?? null) · <span class="rounded bg-sky-100 px-1.5 py-0.5 font-medium text-sky-800">Direvisi {{ $p['days'][$d]['revised_at']->translatedFormat('d M Y, H:i') }}</span>@endif</span>
             @endisset
         </div>
 

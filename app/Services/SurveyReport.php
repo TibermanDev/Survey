@@ -141,6 +141,7 @@ class SurveyReport
                 'answers' => $answers,
                 'score' => self::dayScore($r->day, $answers),
                 'submitted_at' => $r->created_at,
+                'revised_at' => $r->revised_at,
             ];
 
             foreach (self::day($r->day)['questions'] as $i => $q) {

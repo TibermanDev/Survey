@@ -17,10 +17,20 @@
         <div class="h-full rounded-full bg-teal-600" style="width: {{ round(($dayNumber - 1) / 6 * 100) }}%"></div>
     </div>
 
-    <h1 class="mt-6 text-2xl font-bold text-slate-900">Hari {{ $dayNumber }}: {{ $day['title'] }}</h1>
+    <h1 class="mt-6 text-2xl font-bold text-slate-900">{{ ($isRevision ?? false) ? 'Ubah jawaban ' : '' }}Hari {{ $dayNumber }}: {{ $day['title'] }}</h1>
     @isset($day['intro'])
         <p class="mt-2 text-slate-600">{{ $day['intro'] }}</p>
     @endisset
+
+    @if ($isRevision ?? false)
+        <div class="mt-4 rounded-xl border px-4 py-3 text-sm {{ ($copyMissing ?? false) ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-sky-200 bg-sky-50 text-sky-900' }}">
+            @if ($copyMissing ?? false)
+                Jawaban lama Anda untuk hari ini belum bisa ditampilkan. Silakan isi ulang; jawaban baru akan menggantikan jawaban sebelumnya.
+            @else
+                Ini jawaban Anda sebelumnya. Ubah bagian yang ingin diperbaiki, lalu klik <strong>Simpan perubahan</strong>.
+            @endif
+        </div>
+    @endif
 
     @if ($errors->any())
         <div class="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
@@ -31,8 +41,9 @@
     <form method="POST" action="{{ route('survei.submit') }}" class="mt-6 space-y-4" onsubmit="this.querySelector('[data-submit]').disabled = true">
         <input type="hidden" name="day" value="{{ $dayNumber }}">
         <input type="hidden" name="code" value="{{ $code }}">
+        @if ($isRevision ?? false) <input type="hidden" name="revisi" value="1"> @endif
 
-        @if ($isNew)
+        @if ($withIdentity ?? $isNew)
             <div class="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
                 <h2 class="font-semibold text-slate-900">Data diri</h2>
                 <div class="mt-4 grid gap-4 sm:grid-cols-2">
@@ -174,7 +185,7 @@
 
         <div class="flex flex-col-reverse items-stretch gap-3 pt-2 sm:flex-row sm:items-center sm:justify-between">
             <a href="{{ route('survei.index') }}" class="text-center text-sm text-slate-500 hover:text-slate-700">Batal</a>
-            <button data-submit class="rounded-lg bg-teal-700 px-6 py-3 font-semibold text-white hover:bg-teal-800 disabled:opacity-60">Kirim jawaban Hari {{ $dayNumber }}</button>
+            <button data-submit class="rounded-lg bg-teal-700 px-6 py-3 font-semibold text-white hover:bg-teal-800 disabled:opacity-60">{{ ($isRevision ?? false) ? 'Simpan perubahan Hari '.$dayNumber : 'Kirim jawaban Hari '.$dayNumber }}</button>
         </div>
     </form>
 </div>

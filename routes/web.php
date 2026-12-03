@@ -11,6 +11,8 @@ Route::post('/mulai', [SurveiController::class, 'start'])->name('survei.start');
 Route::get('/isi', [SurveiController::class, 'form'])->name('survei.form');
 Route::post('/isi', [SurveiController::class, 'submit'])->name('survei.submit');
 Route::get('/selesai', [SurveiController::class, 'done'])->name('survei.done');
+Route::post('/jawaban', [SurveiController::class, 'answers'])->name('survei.answers')->middleware('throttle:kode');
+Route::post('/jawaban/ubah', [SurveiController::class, 'reviseForm'])->name('survei.revise')->middleware('throttle:kode');
 
 // Panitia: hanya buka/tutup hari survei, tidak bisa melihat jawaban
 Route::prefix('panitia')->name('panitia.')->group(function () {

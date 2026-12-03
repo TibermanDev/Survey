@@ -32,5 +32,14 @@
             <button class="rounded-lg bg-teal-700 px-6 py-3 font-semibold text-white hover:bg-teal-800">Lanjut isi Hari {{ $nextDay }}</button>
         </form>
     @endif
+
+    {{-- Revisi hanya ditawarkan setelah seluruh hari (1–6) selesai diisi. --}}
+    @if ($finished)
+        <form method="POST" action="{{ route('survei.answers') }}" class="mt-6">
+            <input type="hidden" name="code" value="{{ $code }}">
+            <p class="text-sm text-slate-600">Ingin memeriksa atau memperbaiki jawaban Anda sebelumnya?</p>
+            <button class="mt-3 rounded-lg bg-teal-700 px-6 py-3 font-semibold text-white hover:bg-teal-800">Lihat &amp; ubah jawaban saya</button>
+        </form>
+    @endif
 </div>
 @endsection

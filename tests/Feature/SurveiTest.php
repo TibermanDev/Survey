@@ -172,7 +172,12 @@ class SurveiTest extends TestCase
         $code = $this->fillDay(null, 1, ['division' => 'IT Software']);
 
         $this->post('/mulai', ['mode' => 'lanjut', 'code' => $code])
-            ->assertOk()->assertSee('Belum ada hari survei baru');
+            ->assertOk()->assertSee('Belum ada hari survei baru')->assertDontSee('Jawaban saya');
+        // Revisi belum bisa sebelum Hari 6 selesai.
+        $this->post('/jawaban', ['code' => $code])->assertOk()->assertSee('setelah Anda menyelesaikan Hari 6');
+        $this->post('/jawaban/ubah', ['code' => $code, 'day' => 1])->assertOk()->assertSee('setelah Anda menyelesaikan Hari 6');
+        $this->submitDay(1, $code, ['revisi' => 1, 'division' => 'Fleet'])->assertOk()->assertSee('setelah Anda menyelesaikan Hari 6');
+        $this->get('/')->assertDontSee('Ingin melihat atau mengubah jawaban');
 
         // Mengirim ulang Hari 1 untuk kode yang sama ditolak.
         $this->submitDay(1, $code)->assertOk()->assertSee('Hari 1 untuk kode ini sudah pernah diisi');
@@ -349,6 +354,73 @@ class SurveiTest extends TestCase
         $this->get("/laporan/karyawan/$code")->assertSee('Bayu')->assertSee('Logistik')->assertSee('diberikan di Hari 5');
         $this->get('/laporan/pertanyaan?hari=5')->assertSee('Bayu · Logistik')->assertDontSee('Bayu · Logistik · Bayu');
         $this->get('/laporan/karyawan')->assertSee('Bayu')->assertSee('Logistik');
+    }
+
+    public function test_karyawan_bisa_melihat_dan_merevisi_jawaban_dengan_kode(): void
+    {
+        app(ReportVault::class)->setup(self::KEY);
+        $this->openDays(1, 2, 3, 4, 5, 6);
+        $code = $this->fillDay(null, 1, ['name' => 'Rina', 'division' => 'Fleet'], ['q10' => 'Lembur terus']);
+        foreach ([2, 3, 4, 5] as $d) {
+            $this->fillDay($code, $d);
+        }
+
+        // Tombol revisi belum muncul sebelum Hari 6.
+        $this->post('/mulai', ['mode' => 'lanjut', 'code' => $code])->assertSee('Hari 6');
+        $this->submitDay(6, $code)->assertOk()->assertSee('Lihat &amp; ubah jawaban saya', false);
+
+        // Kode salah ditolak.
+        $this->post('/jawaban', ['code' => 'ZZZZZZ'])->assertOk()->assertSee('Kode tidak ditemukan');
+
+        // Dengan kode yang benar, jawaban Hari 1–6 terbuka.
+        $this->post('/jawaban', ['code' => strtolower($code)])->assertOk()
+            ->assertSee('Jawaban saya')->assertSee('Lembur terus')->assertSee('Rina · Fleet')
+            ->assertSee('Ubah jawaban Hari 1')->assertSee('Ubah jawaban Hari 6');
+
+        // Form revisi terisi jawaban lama, termasuk nama & divisi untuk Hari 1.
+        $this->post('/jawaban/ubah', ['code' => $code, 'day' => 1])->assertOk()
+            ->assertSee('Ubah jawaban Hari 1')->assertSee('Lembur terus')->assertSee('value="Rina"', false);
+
+        // Kirim revisi: jawaban diganti, tidak menambah baris baru.
+        $this->submitDay(1, $code, ['revisi' => 1, 'name' => 'Rina Putri', 'division' => 'Fleet'], ['q10' => 'Sudah lebih baik'])
+            ->assertOk()->assertSee('Perubahan jawaban Hari 1 sudah tersimpan')->assertSee('Sudah lebih baik');
+        $this->assertSame(6, Response::count());
+        $this->assertNotNull(Response::where('day', 1)->value('revised_at'));
+
+        // Laporan Direksi memakai jawaban baru dan menandai revisi.
+        $this->unlock();
+        $this->get("/laporan/karyawan/$code")->assertSee('Rina Putri')->assertSee('Sudah lebih baik')
+            ->assertDontSee('Lembur terus')->assertSee('Direvisi');
+
+        // Hari yang sudah ditutup tidak bisa direvisi.
+        SurveyDay::whereKey(2)->update(['is_open' => false]);
+        $this->post('/jawaban/ubah', ['code' => $code, 'day' => 2])->assertOk()->assertSee('tidak bisa diubah lagi');
+        $this->submitDay(2, $code, ['revisi' => 1])->assertOk()->assertSee('sudah ditutup oleh panitia');
+    }
+
+    public function test_jawaban_lama_tanpa_salinan_bisa_dibuka_setelah_direksi_membuka_laporan(): void
+    {
+        $vault = app(ReportVault::class);
+        $vault->setup(self::KEY);
+        $this->openDays(1);
+
+        // Jawaban yang masuk sebelum fitur revisi ada (tanpa salinan).
+        $p = Participant::create(['code' => 'OLD777']);
+        Response::create(['participant_id' => $p->id, 'day' => 1, 'payload' => $vault->encrypt([
+            'name' => 'Lama', 'division' => 'Fleet', 'answers' => $this->answers(1, ['q10' => 'Catatan lama']),
+        ])]);
+        foreach ([2, 3, 4, 5, 6] as $d) {
+            Response::create(['participant_id' => $p->id, 'day' => $d, 'payload' => $vault->encrypt(['answers' => $this->answers($d)])]);
+        }
+
+        $this->post('/jawaban', ['code' => 'OLD777'])->assertOk()->assertSee('belum bisa ditampilkan');
+
+        // Direksi membuka laporan: salinan dibuat otomatis.
+        $this->unlock();
+        $this->get('/laporan/ringkasan')->assertOk();
+        $this->assertNotNull(Response::value('answer_copy'));
+
+        $this->post('/jawaban', ['code' => 'OLD777'])->assertOk()->assertSee('Catatan lama');
     }
 
     public function test_lupa_kunci_dengan_kode_pemulihan(): void

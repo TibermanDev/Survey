@@ -90,7 +90,12 @@ class LaporanController extends Controller
 
     public function summary(Request $request)
     {
-        return view('laporan.summary', ['r' => $this->report->build($this->secret($request))]);
+        $secret = $this->secret($request);
+
+        // Jawaban lama (sebelum fitur revisi) diberi salinan agar karyawan bisa melihat/merevisinya.
+        \App\Services\AnswerCopy::backfill($this->vault, $secret);
+
+        return view('laporan.summary', ['r' => $this->report->build($secret)]);
     }
 
     /** Rincian jawaban per soal, per topik (hari), bisa difilter atau dikelompokkan per divisi. */

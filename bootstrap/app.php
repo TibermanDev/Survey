@@ -14,7 +14,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Form karyawan tidak bergantung pada sesi, jadi token CSRF (yang disimpan
         // di sesi) tidak dipakai di sini. Form ini memang publik untuk diisi siapa pun.
-        $middleware->preventRequestForgery(except: ['mulai', 'isi']);
+        $middleware->preventRequestForgery(except: ['mulai', 'isi', 'jawaban', 'jawaban/ubah']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
