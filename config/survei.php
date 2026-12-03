@@ -155,6 +155,8 @@ return [
                     'options' => ['Sangat buruk', 'Buruk', 'Cukup', 'Baik', 'Sangat baik'],
                     'flag' => ['Sangat buruk', 'Buruk'], 'flag_label' => 'Kondisi mental'],
                 ['id' => 'q10', 'type' => 'text', 'text' => 'Apa yang paling membebani pikiran Anda belakangan ini terkait pekerjaan?'],
+                // Opsional: nama & divisi yang diisi di sini dipakai di laporan jika di Hari 1 dikosongkan.
+                ['id' => 'q11', 'type' => 'identity', 'text' => 'Setelah 5 hari ini Anda mengisi survei ini, apakah Anda bersedia memberikan identitas atau divisi Anda? Jika iya, silakan diisi dan dipilih.'],
             ],
         ],
 

@@ -117,6 +117,13 @@ class SurveiController extends Controller
                     ? trim((string) ($data['answers'][$q['id'].'_lainnya'] ?? ''))
                     : '';
             }
+            if ($q['type'] === 'identity') {
+                $nama = trim((string) ($data['answers'][$q['id'].'_nama'] ?? ''));
+                $divisi = (string) ($data['answers'][$q['id'].'_divisi'] ?? '');
+                $payload['answers'][$q['id'].'_nama'] = $nama;
+                $payload['answers'][$q['id'].'_divisi'] = $divisi;
+                $payload['answers'][$q['id']] = ($nama !== '' || $divisi !== '') ? 'Ya' : 'Tidak';
+            }
         }
 
         try {
@@ -206,8 +213,15 @@ class SurveiController extends Controller
                 'choice' => ['required', Rule::in($q['options'])],
                 'multi' => array_merge(['required', 'array', 'min:1'], isset($q['max']) ? ['max:'.$q['max']] : []),
                 'contact' => ['required', 'in:Ya,Tidak'],
-                'text' => ['nullable', 'string', 'max:2000'],
+                'text', 'identity' => ['nullable', 'string', 'max:2000'],
             };
+
+            if ($q['type'] === 'identity') {
+                $rules["{$key}_nama"] = ['nullable', 'string', 'max:100'];
+                $rules["{$key}_divisi"] = ['nullable', Rule::in(config('survei.divisions'))];
+                $attributes["{$key}_nama"] = 'nama';
+                $attributes["{$key}_divisi"] = 'divisi';
+            }
 
             if ($q['type'] === 'multi') {
                 $rules["$key.*"] = [Rule::in($q['options'])];

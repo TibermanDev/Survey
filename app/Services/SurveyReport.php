@@ -126,6 +126,9 @@ class SurveyReport
                 'flags' => [],
                 'contact' => null,
                 'consent' => null,
+                'late_name' => '',
+                'late_division' => '',
+                'identity_from' => null,
             ];
 
             if ($r->day === 1) {
@@ -148,6 +151,10 @@ class SurveyReport
                 if (! empty($q['consent']) && $value !== null) {
                     $people[$code]['consent'] = $value;
                 }
+                if ($q['type'] === 'identity') {
+                    $people[$code]['late_name'] = trim((string) ($answers[$q['id'].'_nama'] ?? ''));
+                    $people[$code]['late_division'] = (string) ($answers[$q['id'].'_divisi'] ?? '');
+                }
                 if ($q['type'] === 'contact' && $value === 'Ya') {
                     $people[$code]['contact'] = $answers[$q['id'].'_kontak'] ?? '';
                 }
@@ -158,6 +165,15 @@ class SurveyReport
             ksort($p['days']);
             $scores = array_filter(array_column($p['days'], 'score'), fn ($s) => $s !== null);
             $p['avg'] = $scores ? round(array_sum($scores) / count($scores), 2) : null;
+            // Nama/divisi yang baru diberikan di Hari 5 dipakai jika di Hari 1 dikosongkan.
+            if ($p['name'] === null && $p['late_name'] !== '') {
+                $p['name'] = $p['late_name'];
+                $p['identity_from'] = 'Hari 5';
+            }
+            if (in_array($p['division'], [null, 'Saya tidak bersedia memilih'], true) && $p['late_division'] !== '') {
+                $p['division'] = $p['late_division'];
+                $p['identity_from'] = 'Hari 5';
+            }
             $p['division'] ??= 'Tidak diketahui';
             // Di laporan, pilihan "Saya tidak bersedia memilih" ditampilkan lebih jelas.
             if ($p['division'] === 'Saya tidak bersedia memilih') {
@@ -256,6 +272,18 @@ class SurveyReport
                 $answers = $p['days'][$dayNumber]['answers'];
                 $value = $answers[$q['id']] ?? null;
                 $who = ['code' => $p['code'], 'name' => $p['name'], 'division' => $p['division']];
+
+                if ($q['type'] === 'identity') {
+                    $given = array_filter([
+                        trim((string) ($answers[$q['id'].'_nama'] ?? '')),
+                        (string) ($answers[$q['id'].'_divisi'] ?? ''),
+                    ]);
+                    if ($given) {
+                        $texts[] = $who + ['text' => implode(' · ', $given)];
+                    }
+
+                    continue;
+                }
 
                 if ($q['type'] === 'text') {
                     if (trim((string) $value) !== '') {

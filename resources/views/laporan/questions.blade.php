@@ -62,7 +62,7 @@
                 @if (! empty($q['reverse'])) <span class="text-xs font-normal text-amber-700">(pernyataan negatif: makin setuju makin buruk)</span> @endif
             </p>
 
-            @if ($q['type'] === 'text')
+            @if (in_array($q['type'], ['text', 'identity'], true))
                 {{-- Jawaban terbuka --}}
                 @php $texts = collect($item['texts']); @endphp
                 @if ($texts->isEmpty())
@@ -73,7 +73,7 @@
                         <ul class="mt-1 space-y-1.5">
                             @foreach ($group as $t)
                                 <li class="rounded-lg bg-stone-50 px-3 py-2 text-sm"><span class="whitespace-pre-line">{{ $t['text'] }}</span>
-                                    <a href="{{ route('laporan.person', $t['code']) }}" class="text-xs text-slate-500 hover:text-teal-700 hover:underline">· {{ $t['name'] ?? 'Anonim' }}</a></li>
+                                    <a href="{{ route('laporan.person', $t['code']) }}" class="text-xs text-slate-500 hover:text-teal-700 hover:underline">· {{ $q['type'] === 'identity' ? 'kode '.$t['code'] : ($t['name'] ?? 'Anonim') }}</a></li>
                             @endforeach
                         </ul>
                     @endforeach
@@ -81,7 +81,8 @@
                     <ul class="mt-3 space-y-1.5">
                         @foreach ($texts as $t)
                             <li class="rounded-lg bg-stone-50 px-3 py-2 text-sm"><span class="whitespace-pre-line">{{ $t['text'] }}</span>
-                                <a href="{{ route('laporan.person', $t['code']) }}" class="text-xs text-slate-500 hover:text-teal-700 hover:underline">· {{ $person($t) }}</a></li>
+                                {{-- Untuk soal identitas, isinya sudah nama & divisi; cukup tampilkan kodenya agar tidak dobel. --}}
+                                <a href="{{ route('laporan.person', $t['code']) }}" class="text-xs text-slate-500 hover:text-teal-700 hover:underline">· {{ $q['type'] === 'identity' ? 'kode '.$t['code'] : $person($t) }}</a></li>
                         @endforeach
                     </ul>
                 @endif

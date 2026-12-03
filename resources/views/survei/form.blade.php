@@ -70,7 +70,7 @@
                     <span class="text-teal-700">{{ $i + 1 }}.</span>
                     <span>
                         {{ $q['text'] }}
-                        @if ($q['type'] === 'text') <span class="font-normal text-slate-400">(opsional)</span> @endif
+                        @if (in_array($q['type'], ['text', 'identity'], true)) <span class="font-normal text-slate-400">(opsional)</span> @endif
                     </span>
                 </p>
 
@@ -131,6 +131,30 @@
                         @case('text')
                             <textarea name="{{ $name }}" rows="3" maxlength="2000" placeholder="Tulis jawaban Anda di sini (boleh dikosongkan)"
                                       class="w-full rounded-lg border border-stone-300 px-3 py-2 focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20 focus:outline-none">{{ $old }}</textarea>
+                            @break
+
+                        @case('identity')
+                            <div class="grid gap-4 sm:grid-cols-2">
+                                <label class="block">
+                                    <span class="text-sm font-medium text-slate-700">Nama</span>
+                                    <input name="answers[{{ $q['id'] }}_nama]" value="{{ $oldv("answers.{$q['id']}_nama") }}" maxlength="100" placeholder="Boleh dikosongkan"
+                                           class="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20 focus:outline-none">
+                                </label>
+                                <label class="block">
+                                    <span class="text-sm font-medium text-slate-700">Divisi</span>
+                                    <select name="answers[{{ $q['id'] }}_divisi]"
+                                            class="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20 focus:outline-none">
+                                        <option value="">Tidak ingin menyebutkan</option>
+                                        @foreach (config('survei.divisions') as $div)
+                                            @continue($div === 'Saya tidak bersedia memilih')
+                                            <option value="{{ $div }}" @selected($oldv("answers.{$q['id']}_divisi") === $div)>{{ $div }}</option>
+                                        @endforeach
+                                    </select>
+                                </label>
+                            </div>
+                            <p class="mt-2 text-xs text-slate-500">Jika tidak bersedia, kosongkan saja keduanya.</p>
+                            @error("answers.{$q['id']}_nama") <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
+                            @error("answers.{$q['id']}_divisi") <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
                             @break
                     @endswitch
                 </div>

@@ -13,6 +13,9 @@
         <p class="font-mono text-sm font-semibold text-teal-700">{{ $p['code'] }}</p>
         <h1 class="text-2xl font-bold text-slate-900">{{ $p['name'] ?? 'Anonim' }}</h1>
         <p class="text-slate-600">{{ $p['division'] }}</p>
+        @if (! empty($p['identity_from']))
+            <p class="mt-1 text-xs text-slate-500">Nama/divisi diberikan di {{ $p['identity_from'] }} (di Hari 1 dikosongkan).</p>
+        @endif
         @if ($p['contact'] !== null)
             <p class="mt-2 text-sm text-slate-600">Bersedia dihubungi{{ $p['contact'] ? ': '.$p['contact'] : '' }}</p>
         @endif
@@ -93,6 +96,10 @@
                                     @break
                                 @case('text')
                                     @if (trim((string) $v) === '') <span class="text-slate-400">(dikosongkan)</span> @else <span class="whitespace-pre-line">{{ $v }}</span> @endif
+                                    @break
+                                @case('identity')
+                                    @php $given = array_filter([trim((string) ($answers[$q['id'].'_nama'] ?? '')), (string) ($answers[$q['id'].'_divisi'] ?? '')]); @endphp
+                                    @if ($given) {{ implode(' · ', $given) }} @else <span class="text-slate-400">(tidak bersedia)</span> @endif
                                     @break
                                 @default
                                     {{ $v }}

@@ -32,6 +32,7 @@ class SurveiTest extends TestCase
                 'multi' => [$q['options'][0]],
                 'contact' => 'Tidak',
                 'text' => 'Catatan hari '.$day,
+                'identity' => '',
             };
         }
 
@@ -318,6 +319,36 @@ class SurveiTest extends TestCase
         $this->unlock();
         $this->get('/laporan/karyawan/LAMA22')->assertSee('Nama hanya untuk Direksi');
         $this->get('/laporan/pertanyaan?hari=6')->assertSee('hanya diketahui Direksi')->assertDontSee('hanya diketahui Pak Andy');
+    }
+
+    public function test_identitas_yang_diberikan_di_hari_5_dipakai_di_laporan(): void
+    {
+        app(ReportVault::class)->setup(self::KEY);
+        $this->openDays(1, 2, 3, 4, 5);
+
+        // Hari 1 anonim, tanpa divisi.
+        $code = $this->fillDay(null, 1, ['division' => 'Saya tidak bersedia memilih']);
+        foreach ([2, 3, 4] as $d) {
+            $this->fillDay($code, $d);
+        }
+
+        // Hari 5: pertanyaan identitas tampil dan opsional.
+        $this->post('/mulai', ['mode' => 'lanjut', 'code' => $code])->assertOk()
+            ->assertSee('apakah Anda bersedia memberikan identitas atau divisi Anda');
+        $this->submitDay(5, $code, [], ['q11_nama' => 'Bayu', 'q11_divisi' => 'Logistik'])
+            ->assertOk()->assertSee('Jawaban Hari 5 tersimpan');
+
+        // Divisi di luar daftar ditolak.
+        $other = $this->fillDay(null, 1, ['division' => 'Sales']);
+        foreach ([2, 3, 4] as $d) {
+            $this->fillDay($other, $d);
+        }
+        $this->submitDay(5, $other, [], ['q11_divisi' => 'Divisi Palsu'])->assertOk()->assertSee('Pilihan pada divisi tidak valid');
+
+        $this->unlock();
+        $this->get("/laporan/karyawan/$code")->assertSee('Bayu')->assertSee('Logistik')->assertSee('diberikan di Hari 5');
+        $this->get('/laporan/pertanyaan?hari=5')->assertSee('Bayu · Logistik')->assertDontSee('Bayu · Logistik · Bayu');
+        $this->get('/laporan/karyawan')->assertSee('Bayu')->assertSee('Logistik');
     }
 
     public function test_lupa_kunci_dengan_kode_pemulihan(): void
