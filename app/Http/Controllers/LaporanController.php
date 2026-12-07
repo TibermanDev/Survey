@@ -120,6 +120,60 @@ class LaporanController extends Controller
         ]);
     }
 
+    /**
+     * Ekspor PDF per karyawan (jawaban Hari 1–6). Satu karyawan dipilih: langsung PDF.
+     * Lebih dari satu: semua PDF dibungkus dalam satu ZIP. File tidak disimpan di server.
+     */
+    public function export(Request $request)
+    {
+        $secret = $this->secret($request);
+        $codes = array_values(array_unique(array_filter(array_map('strval', (array) $request->input('codes')))));
+
+        $r = $this->report->build($secret);
+        $people = array_values(array_filter(array_map(fn ($c) => $r['people'][$c] ?? null, $codes)));
+        if (! $people) {
+            return back()->with('error', 'Pilih minimal satu karyawan untuk diekspor.');
+        }
+
+        set_time_limit(600);
+        $stamp = now()->format('Y-m-d');
+
+        if (count($people) === 1) {
+            return response($this->renderPdf($people[0]), 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'attachment; filename="'.$this->pdfName($people[0]).'"',
+            ]);
+        }
+
+        $zipPath = tempnam(sys_get_temp_dir(), 'survei').'.zip';
+        $zip = new \ZipArchive;
+        $zip->open($zipPath, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
+        foreach ($people as $p) {
+            $zip->addFromString($this->pdfName($p), $this->renderPdf($p));
+        }
+        $zip->close();
+
+        return response()->download($zipPath, "hasil-survei-{$stamp}.zip", ['Content-Type' => 'application/zip'])
+            ->deleteFileAfterSend();
+    }
+
+    private function renderPdf(array $p): string
+    {
+        $dompdf = new \Dompdf\Dompdf(['defaultFont' => 'DejaVu Sans', 'isRemoteEnabled' => false]);
+        $dompdf->loadHtml(view('laporan.pdf', ['p' => $p])->render(), 'UTF-8');
+        $dompdf->setPaper('A4');
+        $dompdf->render();
+
+        return $dompdf->output();
+    }
+
+    private function pdfName(array $p): string
+    {
+        $name = \Illuminate\Support\Str::slug($p['name'] ?? 'Anonim') ?: 'anonim';
+
+        return "{$p['code']}_{$name}.pdf";
+    }
+
     public function people(Request $request)
     {
         return view('laporan.people', ['r' => $this->report->build($this->secret($request))]);

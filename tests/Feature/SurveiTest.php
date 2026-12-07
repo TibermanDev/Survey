@@ -423,6 +423,47 @@ class SurveiTest extends TestCase
         $this->post('/jawaban', ['code' => 'OLD777'])->assertOk()->assertSee('Catatan lama');
     }
 
+    public function test_ekspor_pdf_per_karyawan_dan_zip(): void
+    {
+        app(ReportVault::class)->setup(self::KEY);
+        $this->openDays(1, 2);
+        $a = $this->fillDay(null, 1, ['name' => 'Rani', 'division' => 'Fleet']);
+        $this->fillDay($a, 2, [], ['q9' => 'Sering']);
+        $b = $this->fillDay(null, 1, ['division' => 'Sales']);
+
+        // Tanpa kunci laporan: tidak bisa ekspor.
+        $this->post('/laporan/ekspor', ['codes' => [$a]])->assertRedirect('/laporan');
+
+        $this->unlock();
+        $this->get('/laporan/karyawan')->assertSee('Ekspor PDF')->assertSee('value="'.$a.'"', false);
+
+        // Satu karyawan: langsung PDF.
+        $one = $this->post('/laporan/ekspor', ['codes' => [$a]]);
+        $one->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF', $one->getContent());
+        $this->assertStringContainsString("{$a}_rani.pdf", $one->headers->get('Content-Disposition'));
+
+        // Beberapa karyawan: satu ZIP berisi satu PDF per orang.
+        $many = $this->post('/laporan/ekspor', ['codes' => [$a, $b, 'TIDAKADA']]);
+        $many->assertOk();
+        $zipFile = $many->baseResponse->getFile()->getPathname();
+        $zip = new \ZipArchive;
+        $this->assertTrue($zip->open($zipFile) === true);
+        $names = [];
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $names[] = $zip->getNameIndex($i);
+            $this->assertStringStartsWith('%PDF', $zip->getFromIndex($i));
+        }
+        $zip->close();
+        sort($names);
+        $expected = ["{$a}_rani.pdf", "{$b}_anonim.pdf"];
+        sort($expected);
+        $this->assertSame($expected, $names);
+
+        // Tidak ada yang dipilih.
+        $this->post('/laporan/ekspor', ['codes' => []])->assertSessionHas('error');
+    }
+
     public function test_lupa_kunci_dengan_kode_pemulihan(): void
     {
         $recovery = app(ReportVault::class)->setup(self::KEY);

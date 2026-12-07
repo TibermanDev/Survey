@@ -47,6 +47,27 @@ class SurveyReport
         return $answers;
     }
 
+    /** Jawaban satu soal dalam bentuk teks biasa (dipakai di PDF). */
+    public static function formatAnswer(array $q, array $answers): string
+    {
+        $v = $answers[$q['id']] ?? null;
+        $extra = fn (string $suffix) => trim((string) ($answers[$q['id'].$suffix] ?? ''));
+
+        // Soal yang tidak punya jawaban (mis. soal baru yang belum ada saat karyawan mengisi).
+        if (($v === null || $v === '' || $v === []) && in_array($q['type'], ['likert', 'choice', 'multi', 'contact'], true)) {
+            return '—';
+        }
+
+        return match ($q['type']) {
+            'likert' => $v ? $v.' · '.(config('survei.likert_labels')[$v] ?? '') : '—',
+            'multi' => implode(', ', (array) $v).($extra('_lainnya') !== '' ? ' ("'.$extra('_lainnya').'")' : ''),
+            'choice' => (string) $v.($extra('_lainnya') !== '' ? ' ("'.$extra('_lainnya').'")' : ''),
+            'contact' => (string) $v.($v === 'Ya' && $extra('_kontak') !== '' ? ' · '.$extra('_kontak') : ''),
+            'identity' => implode(' · ', array_filter([$extra('_nama'), $extra('_divisi')])) ?: '(tidak bersedia)',
+            default => trim((string) $v) !== '' ? trim((string) $v) : '(dikosongkan)',
+        };
+    }
+
     /** Label singkat untuk jawaban "bersedia nama disebutkan" (Hari 6). */
     public static function consentBadge(?string $value): ?array
     {

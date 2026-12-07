@@ -6,7 +6,14 @@
 @section('content')
 @php use App\Services\SurveyReport; @endphp
 
-<a href="{{ route('laporan.people') }}" class="text-sm text-teal-700 hover:underline print:hidden">&larr; Semua karyawan</a>
+<div class="flex flex-wrap items-center justify-between gap-3 print:hidden">
+    <a href="{{ route('laporan.people') }}" class="text-sm text-teal-700 hover:underline">&larr; Semua karyawan</a>
+    <form method="POST" action="{{ route('laporan.export') }}">
+        @csrf
+        <input type="hidden" name="codes[]" value="{{ $p['code'] }}">
+        <button class="rounded-lg border border-teal-700 px-3 py-1.5 text-sm font-semibold text-teal-800 hover:bg-teal-50">Unduh PDF</button>
+    </form>
+</div>
 
 <div class="mt-3 flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
     <div>

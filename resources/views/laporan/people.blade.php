@@ -26,10 +26,19 @@
 
 <div class="mt-4">@include('laporan._legend')</div>
 
+<form method="POST" action="{{ route('laporan.export') }}" data-export-form>
+@csrf
+<div class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm print:hidden">
+    <span class="text-teal-900">Centang karyawan, lalu klik <strong>Ekspor PDF</strong>. Setiap karyawan dibuatkan 1 PDF berisi jawaban Hari 1–6; jika lebih dari satu, semuanya dibungkus dalam 1 file ZIP.</span>
+    <button type="submit" data-export-button disabled
+            class="rounded-lg bg-teal-700 px-4 py-2 font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-40">Ekspor PDF (<span data-export-count>0</span>)</button>
+</div>
+
 <div class="mt-4 overflow-x-auto rounded-2xl border border-stone-200 bg-white shadow-sm">
-    <table class="w-full min-w-[760px] text-left text-sm">
+    <table class="w-full min-w-[800px] text-left text-sm">
         <thead class="bg-stone-100 text-slate-600">
             <tr>
+                <th class="w-10 py-3 pl-4 print:hidden"><input type="checkbox" data-export-all class="size-4 accent-teal-700" aria-label="Pilih semua karyawan"></th>
                 <th class="px-4 py-3 font-medium">Karyawan</th>
                 <th class="px-4 py-3 font-medium">Divisi</th>
                 @foreach ($r['days'] as $d => $s) <th class="px-2 py-3 text-center font-medium">{{ $s['short'] }}</th> @endforeach
@@ -40,6 +49,7 @@
         <tbody class="divide-y divide-stone-200">
             @forelse ($people as $p)
                 <tr>
+                    <td class="py-3 pl-4 print:hidden"><input type="checkbox" name="codes[]" value="{{ $p['code'] }}" data-export-item class="size-4 accent-teal-700" aria-label="Pilih {{ $p['name'] ?? 'Anonim' }}"></td>
                     <td class="px-4 py-3">
                         <a href="{{ route('laporan.person', $p['code']) }}" class="font-semibold text-teal-700 hover:underline">{{ $p['name'] ?? 'Anonim' }}</a>
                         <div class="font-mono text-xs text-slate-400">{{ $p['code'] }}</div>
@@ -58,10 +68,11 @@
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="10" class="px-4 py-8 text-center text-slate-500">Belum ada data.</td></tr>
+                <tr><td colspan="11" class="px-4 py-8 text-center text-slate-500">Belum ada data.</td></tr>
             @endforelse
         </tbody>
     </table>
 </div>
+</form>
 <p class="mt-3 text-xs text-slate-500">Tanda — berarti karyawan tersebut belum mengisi hari itu.</p>
 @endsection

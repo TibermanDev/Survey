@@ -32,3 +32,23 @@ document.querySelectorAll('[data-other]').forEach((box) => {
     );
     update(false);
 });
+
+// Ekspor PDF per karyawan: centang semua, hitung yang dipilih, aktifkan tombol.
+document.querySelectorAll('[data-export-form]').forEach((form) => {
+    const all = form.querySelector('[data-export-all]');
+    const items = [...form.querySelectorAll('[data-export-item]')];
+    const button = form.querySelector('[data-export-button]');
+    const count = form.querySelector('[data-export-count]');
+    const update = () => {
+        const n = items.filter((i) => i.checked).length;
+        count.textContent = n;
+        button.disabled = n === 0;
+        if (all) {
+            all.checked = n > 0 && n === items.length;
+            all.indeterminate = n > 0 && n < items.length;
+        }
+    };
+    all?.addEventListener('change', () => { items.forEach((i) => { i.checked = all.checked; }); update(); });
+    items.forEach((i) => i.addEventListener('change', update));
+    update();
+});
