@@ -32,6 +32,7 @@ Route::prefix('laporan')->name('laporan.')->middleware('cache.headers:no_store;p
     Route::get('/ringkasan', [LaporanController::class, 'summary'])->name('summary');
     Route::get('/pertanyaan', [LaporanController::class, 'questions'])->name('questions');
     Route::get('/karyawan', [LaporanController::class, 'people'])->name('people');
+    Route::get('/belum-lengkap', [LaporanController::class, 'incomplete'])->name('incomplete');
     Route::post('/ekspor', [LaporanController::class, 'export'])->name('export');
     Route::get('/karyawan/{code}', [LaporanController::class, 'person'])->name('person');
     Route::get('/ganti-kunci', [LaporanController::class, 'changeKeyForm'])->name('change-key');

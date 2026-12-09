@@ -1,5 +1,5 @@
 <nav class="flex flex-wrap items-center gap-1 text-sm">
-    @foreach (['laporan.summary' => 'Ringkasan', 'laporan.questions' => 'Per pertanyaan', 'laporan.people' => 'Per karyawan', 'laporan.change-key' => 'Ganti kunci'] as $route => $label)
+    @foreach (['laporan.summary' => 'Ringkasan', 'laporan.questions' => 'Per pertanyaan', 'laporan.people' => 'Per karyawan', 'laporan.incomplete' => 'Belum lengkap', 'laporan.change-key' => 'Ganti kunci'] as $route => $label)
         <a href="{{ route($route) }}"
            class="rounded-lg px-3 py-1.5 {{ request()->routeIs($route) ? 'bg-teal-50 font-semibold text-teal-800' : 'text-slate-600 hover:bg-stone-100' }}">{{ $label }}</a>
     @endforeach

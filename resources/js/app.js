@@ -52,3 +52,20 @@ document.querySelectorAll('[data-export-form]').forEach((form) => {
     items.forEach((i) => i.addEventListener('change', update));
     update();
 });
+
+// Tombol "Salin teks": <button data-copy="#id-textarea">
+document.addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-copy]');
+    if (!btn) return;
+    const field = document.querySelector(btn.dataset.copy);
+    if (!field) return;
+    const label = btn.textContent;
+    try {
+        await navigator.clipboard.writeText(field.value);
+    } catch {
+        field.select();
+        document.execCommand('copy'); // cadangan untuk browser lama / HTTP
+    }
+    btn.textContent = 'Tersalin ✓';
+    setTimeout(() => { btn.textContent = label; }, 2000);
+});

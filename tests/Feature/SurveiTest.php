@@ -464,6 +464,32 @@ class SurveiTest extends TestCase
         $this->post('/laporan/ekspor', ['codes' => []])->assertSessionHas('error');
     }
 
+    public function test_daftar_belum_lengkap_dengan_nama_atau_kode_disamarkan(): void
+    {
+        app(ReportVault::class)->setup(self::KEY);
+        $this->openDays(1, 2, 3);
+        SurveyDay::whereIn('day', [1, 2, 3])->update(['opened_at' => now()]);
+
+        $joko = $this->fillDay(null, 1, ['name' => 'Joko', 'division' => 'Sales']);
+        $this->fillDay($joko, 2);
+        $anon = $this->fillDay(null, 1, ['division' => 'Fleet']);
+        $done = $this->fillDay(null, 1, ['name' => 'Lengkap', 'division' => 'Tax']);
+        $this->fillDay($done, 2);
+        $this->fillDay($done, 3);
+
+        $this->unlock();
+        $res = $this->get('/laporan/belum-lengkap')->assertOk();
+        $res->assertSee('Mengingatkan kembali, berikut rekan-rekan yang belum melengkapi', false);
+        $res->assertSee("Joko\nHari ke 3 belum diisi", false);
+        $res->assertSee('dengan memasukkan kode pribadi masing-masing', false);
+        $res->assertSee(substr($anon, 0, 4)."XX\nHari ke 2 dan 3 belum diisi", false);
+        $res->assertDontSee('Lengkap'."\n", false);
+
+        // Teks untuk grup tidak memuat kode lengkap karyawan anonim.
+        $text = str($res->getContent())->between('id="teks-pengingat"', '</textarea>');
+        $this->assertStringNotContainsString($anon, (string) $text);
+    }
+
     public function test_lupa_kunci_dengan_kode_pemulihan(): void
     {
         $recovery = app(ReportVault::class)->setup(self::KEY);

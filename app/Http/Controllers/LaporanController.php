@@ -174,6 +174,14 @@ class LaporanController extends Controller
         return "{$p['code']}_{$name}.pdf";
     }
 
+    /** Daftar karyawan yang belum mengisi lengkap, untuk diingatkan lewat grup. */
+    public function incomplete(Request $request)
+    {
+        $r = $this->report->build($this->secret($request));
+
+        return view('laporan.incomplete', ['data' => $this->report->incomplete($r['people'])]);
+    }
+
     public function people(Request $request)
     {
         return view('laporan.people', ['r' => $this->report->build($this->secret($request))]);

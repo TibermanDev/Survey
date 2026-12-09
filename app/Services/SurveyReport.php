@@ -343,6 +343,46 @@ class SurveyReport
         return $result;
     }
 
+    /**
+     * Karyawan yang belum mengisi semua hari yang sudah pernah dibuka panitia.
+     * Untuk dibagikan di grup: nama jika diisi, selain itu kode yang disamarkan.
+     */
+    public function incomplete(array $people): array
+    {
+        $opened = \App\Models\SurveyDay::whereNotNull('opened_at')->orderBy('day')->pluck('day')->map(fn ($d) => (int) $d)->all();
+
+        $list = [];
+        foreach ($people as $p) {
+            $missing = array_values(array_diff($opened, array_keys($p['days'])));
+            if ($missing) {
+                $list[] = [
+                    'code' => $p['code'],
+                    'name' => $p['name'],
+                    'division' => $p['division'],
+                    'label' => $p['name'] ?? self::maskCode($p['code']),
+                    'missing' => $missing,
+                ];
+            }
+        }
+        usort($list, fn ($a, $b) => [count($b['missing']), $a['label']] <=> [count($a['missing']), $b['label']]);
+
+        return ['opened' => $opened, 'people' => $list];
+    }
+
+    /** Samarkan 2 karakter terakhir kode, mis. C57J8K → C57JXX. */
+    public static function maskCode(string $code): string
+    {
+        return substr($code, 0, -2).'XX';
+    }
+
+    /** Teks "hari ke ..." yang mudah dibaca, mis. "Hari ke 3 dan 6". */
+    public static function daysText(array $days): string
+    {
+        $last = array_pop($days);
+
+        return 'Hari ke '.($days ? implode(', ', $days).' dan ' : '').$last;
+    }
+
     private function dayStats(array $people): array
     {
         $stats = [];
