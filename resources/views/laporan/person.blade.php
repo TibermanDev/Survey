@@ -8,11 +8,24 @@
 
 <div class="flex flex-wrap items-center justify-between gap-3 print:hidden">
     <a href="{{ route('laporan.people') }}" class="text-sm text-teal-700 hover:underline">&larr; Semua karyawan</a>
-    <form method="POST" action="{{ route('laporan.export') }}">
-        @csrf
-        <input type="hidden" name="codes[]" value="{{ $p['code'] }}">
-        <button class="rounded-lg border border-teal-700 px-3 py-1.5 text-sm font-semibold text-teal-800 hover:bg-teal-50">Unduh PDF</button>
-    </form>
+    <div class="flex flex-wrap items-center gap-2">
+        <form method="POST" action="{{ route('laporan.folders.move') }}" class="flex items-center gap-2 text-sm">
+            @csrf
+            <input type="hidden" name="codes[]" value="{{ $p['code'] }}">
+            <label for="folder" class="text-slate-500">Folder</label>
+            <select id="folder" name="folder_id" onchange="this.form.submit()" class="rounded-lg border border-stone-300 bg-white px-3 py-1.5">
+                @foreach ($folders as $f)
+                    <option value="{{ $f->id }}" @selected($f->id === $folderId)>{{ $f->name }}</option>
+                @endforeach
+            </select>
+            <noscript><button class="rounded-lg border border-stone-300 px-3 py-1.5">Simpan</button></noscript>
+        </form>
+        <form method="POST" action="{{ route('laporan.export') }}">
+            @csrf
+            <input type="hidden" name="codes[]" value="{{ $p['code'] }}">
+            <button class="rounded-lg border border-teal-700 px-3 py-1.5 text-sm font-semibold text-teal-800 hover:bg-teal-50">Unduh PDF</button>
+        </form>
+    </div>
 </div>
 
 <div class="mt-3 flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">

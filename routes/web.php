@@ -34,6 +34,11 @@ Route::prefix('laporan')->name('laporan.')->middleware('cache.headers:no_store;p
     Route::get('/karyawan', [LaporanController::class, 'people'])->name('people');
     Route::get('/belum-lengkap', [LaporanController::class, 'incomplete'])->name('incomplete');
     Route::post('/ekspor', [LaporanController::class, 'export'])->name('export');
+    Route::get('/folder', [LaporanController::class, 'folders'])->name('folders');
+    Route::post('/folder', [LaporanController::class, 'createFolder'])->name('folders.create');
+    Route::post('/folder/pindah', [LaporanController::class, 'moveToFolder'])->name('folders.move');
+    Route::post('/folder/{folder}/ubah', [LaporanController::class, 'renameFolder'])->name('folders.rename')->whereNumber('folder');
+    Route::post('/folder/{folder}/hapus', [LaporanController::class, 'deleteFolder'])->name('folders.delete')->whereNumber('folder');
     Route::get('/karyawan/{code}', [LaporanController::class, 'person'])->name('person');
     Route::get('/ganti-kunci', [LaporanController::class, 'changeKeyForm'])->name('change-key');
     Route::post('/ganti-kunci', [LaporanController::class, 'changeKey'])->name('change-key.submit');

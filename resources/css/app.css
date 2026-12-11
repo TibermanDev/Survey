@@ -7,3 +7,9 @@
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
 }
+
+/* Saat menyeret karyawan, tandai folder yang bisa jadi tujuan. */
+body.is-dragging [data-drop-folder] {
+    outline: 2px dashed var(--color-teal-400);
+    outline-offset: -2px;
+}

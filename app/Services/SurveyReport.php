@@ -127,6 +127,22 @@ class SurveyReport
         return ! empty($q['flag']) && in_array($value, $q['flag'], true);
     }
 
+    /** Jawaban "Bersedia dihubungi Direksi?": 'Ya', 'Tidak', atau null jika belum dijawab. */
+    public static function contactAnswer(array $p): ?string
+    {
+        foreach (config('survei.days') as $d => $day) {
+            foreach ($day['questions'] as $q) {
+                if ($q['type'] === 'contact') {
+                    $v = $p['days'][$d]['answers'][$q['id']] ?? null;
+
+                    return is_string($v) && $v !== '' ? $v : null;
+                }
+            }
+        }
+
+        return null;
+    }
+
     public function build(string $secret): array
     {
         $people = [];

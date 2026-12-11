@@ -10,7 +10,7 @@
 </head>
 <body class="min-h-screen bg-stone-50 text-slate-800 antialiased">
     <header class="border-b border-stone-200 bg-white print:hidden">
-        <div class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
+        <div class="mx-auto flex @yield('width', 'max-w-5xl') items-center justify-between gap-4 px-4 py-3">
             <a href="@yield('home', route('survei.index'))" class="flex items-center gap-2 font-semibold text-teal-800">
                 <span class="grid size-8 place-items-center rounded-lg bg-teal-700 text-white">
                     <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
@@ -21,7 +21,7 @@
         </div>
     </header>
 
-    <main class="mx-auto max-w-5xl px-4 py-8">
+    <main class="mx-auto @yield('width', 'max-w-5xl') px-4 py-8">
         @if (session('status'))
             <div class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 print:hidden">{{ session('status') }}</div>
         @endif

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Folder;
 use App\Services\ReportSession;
 use App\Services\ReportVault;
 use App\Services\SurveyReport;
@@ -184,7 +185,101 @@ class LaporanController extends Controller
 
     public function people(Request $request)
     {
-        return view('laporan.people', ['r' => $this->report->build($this->secret($request))]);
+        $r = $this->report->build($this->secret($request));
+
+        return view('laporan.people', [
+            'r' => $r,
+            'folders' => Folder::ordered(),
+            'folderOf' => Folder::mapFor($r['people']),
+        ]);
+    }
+
+    /** Folder buatan Direksi untuk mengelompokkan karyawan (mis. akan diinterview). */
+    public function folders(Request $request)
+    {
+        $r = $this->report->build($this->secret($request));
+        $folders = Folder::ordered();
+        $folderOf = Folder::mapFor($r['people']);
+        $counts = array_count_values($folderOf);
+
+        $current = $folders->firstWhere('id', (int) $request->query('f')) ?? $folders->firstWhere('is_default', true);
+        $people = array_filter($r['people'], fn ($p) => $folderOf[$p['code']] === $current->id);
+
+        return view('laporan.folders', compact('r', 'folders', 'counts', 'current', 'people', 'folderOf'));
+    }
+
+    public function createFolder(Request $request)
+    {
+        $this->secret($request);
+        $name = $this->validFolderName($request, 'name');
+
+        $folder = Folder::create(['name' => $name, 'position' => (int) Folder::max('position') + 1]);
+
+        return redirect()->route('laporan.folders', ['f' => $folder->id])->with('status', "Folder \"{$name}\" dibuat.");
+    }
+
+    public function renameFolder(Request $request, Folder $folder)
+    {
+        $this->secret($request);
+        $name = $this->validFolderName($request, 'rename_name', $folder);
+
+        $folder->update(['name' => $name]);
+
+        return redirect()->route('laporan.folders', ['f' => $folder->id])->with('status', "Nama folder diganti menjadi \"{$name}\".");
+    }
+
+    public function deleteFolder(Request $request, Folder $folder)
+    {
+        $this->secret($request);
+        $default = Folder::defaultFolder();
+
+        if ($folder->is_default) {
+            return back()->with('error', "Folder \"{$folder->name}\" adalah folder utama dan tidak bisa dihapus.");
+        }
+
+        $moved = \App\Models\Participant::where('folder_id', $folder->id)->update(['folder_id' => null]);
+        $folder->delete();
+
+        return redirect()->route('laporan.folders')->with('status', "Folder \"{$folder->name}\" dihapus."
+            .($moved ? " {$moved} karyawan di dalamnya dikembalikan ke \"{$default->name}\"." : ''));
+    }
+
+    /** Pindahkan karyawan yang dicentang ke folder lain. */
+    public function moveToFolder(Request $request)
+    {
+        $this->secret($request);
+        $folder = Folder::find((int) $request->input('folder_id'));
+        $codes = array_values(array_unique(array_filter(array_map('strval', (array) $request->input('codes')))));
+
+        if (! $folder) {
+            return back()->with('error', 'Pilih folder tujuan.');
+        }
+        if (! $codes) {
+            return back()->with('error', 'Pilih minimal satu karyawan untuk dipindahkan.');
+        }
+
+        $moved = \App\Models\Participant::whereIn('code', $codes)
+            ->update(['folder_id' => $folder->is_default ? null : $folder->id]);
+
+        return back()->with('status', "{$moved} karyawan dipindahkan ke folder \"{$folder->name}\".");
+    }
+
+    private function validFolderName(Request $request, string $field, ?Folder $ignore = null): string
+    {
+        $request->merge([$field => trim((string) $request->input($field))]);
+        $request->validate(
+            [$field => ['required', 'string', 'max:60', function ($attr, $value, $fail) use ($ignore) {
+                // Huruf besar/kecil dianggap sama ("Interview" = "interview").
+                $taken = Folder::whereRaw('LOWER(name) = ?', [mb_strtolower((string) $value)])
+                    ->when($ignore, fn ($q) => $q->whereKeyNot($ignore->id))->exists();
+                if ($taken) {
+                    $fail('Sudah ada folder dengan nama itu.');
+                }
+            }]],
+            ["$field.required" => 'Nama folder wajib diisi.', "$field.max" => 'Nama folder maksimal 60 karakter.'],
+        );
+
+        return $request->input($field);
     }
 
     public function person(Request $request, string $code)
@@ -192,7 +287,11 @@ class LaporanController extends Controller
         $r = $this->report->build($this->secret($request));
         abort_unless(isset($r['people'][$code]), 404);
 
-        return view('laporan.person', ['p' => $r['people'][$code]]);
+        return view('laporan.person', [
+            'p' => $r['people'][$code],
+            'folders' => Folder::ordered(),
+            'folderId' => Folder::mapFor([$code => true])[$code],
+        ]);
     }
 
     public function changeKeyForm(Request $request)

@@ -33,16 +33,16 @@ document.querySelectorAll('[data-other]').forEach((box) => {
     update(false);
 });
 
-// Ekspor PDF per karyawan: centang semua, hitung yang dipilih, aktifkan tombol.
+// Daftar karyawan bercentang (ekspor PDF / pindah folder): centang semua, hitung yang dipilih, aktifkan tombol.
 document.querySelectorAll('[data-export-form]').forEach((form) => {
     const all = form.querySelector('[data-export-all]');
     const items = [...form.querySelectorAll('[data-export-item]')];
-    const button = form.querySelector('[data-export-button]');
-    const count = form.querySelector('[data-export-count]');
+    const buttons = [...form.querySelectorAll('[data-export-button]')];
+    const counts = [...form.querySelectorAll('[data-export-count]')];
     const update = () => {
         const n = items.filter((i) => i.checked).length;
-        count.textContent = n;
-        button.disabled = n === 0;
+        counts.forEach((c) => { c.textContent = n; });
+        buttons.forEach((b) => { b.disabled = n === 0; });
         if (all) {
             all.checked = n > 0 && n === items.length;
             all.indeterminate = n > 0 && n < items.length;
@@ -69,3 +69,63 @@ document.addEventListener('click', async (e) => {
     btn.textContent = 'Tersalin ✓';
     setTimeout(() => { btn.textContent = label; }, 2000);
 });
+
+// Konfirmasi sebelum kirim: <form data-confirm="Yakin?">
+document.addEventListener('submit', (e) => {
+    const msg = e.target.dataset?.confirm;
+    if (msg && !window.confirm(msg)) e.preventDefault();
+});
+
+// Folder: seret baris karyawan (atau semua yang dicentang) lalu lepas di folder tujuan.
+const dropForm = document.querySelector('[data-drop-form]');
+if (dropForm) {
+    let dragging = [];
+    const highlight = ['border-teal-500', 'bg-teal-50', 'scale-[1.02]'];
+
+    document.querySelectorAll('[data-drag-row]').forEach((row) => {
+        row.addEventListener('dragstart', (e) => {
+            const own = row.querySelector('[data-export-item]');
+            const checked = [...document.querySelectorAll('[data-export-item]:checked')].map((i) => i.value);
+            dragging = own?.checked ? checked : [row.dataset.dragRow];
+
+            const label = dragging.length > 1 ? `${dragging.length} karyawan` : row.dataset.dragName;
+            const ghost = document.createElement('div');
+            ghost.textContent = `📁 Pindahkan ${label}`;
+            ghost.className = 'fixed -top-20 left-0 rounded-lg bg-teal-700 px-3 py-2 text-sm font-semibold text-white shadow-lg';
+            document.body.appendChild(ghost);
+            e.dataTransfer.setDragImage(ghost, 16, 16);
+            setTimeout(() => ghost.remove());
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', dragging.join(','));
+            document.body.classList.add('is-dragging');
+        });
+        row.addEventListener('dragend', () => {
+            dragging = [];
+            document.body.classList.remove('is-dragging');
+        });
+    });
+
+    document.querySelectorAll('[data-drop-folder]').forEach((folder) => {
+        folder.addEventListener('dragover', (e) => {
+            if (!dragging.length) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            folder.classList.add(...highlight);
+        });
+        folder.addEventListener('dragleave', () => folder.classList.remove(...highlight));
+        folder.addEventListener('drop', (e) => {
+            e.preventDefault();
+            folder.classList.remove(...highlight);
+            if (!dragging.length) return;
+            dropForm.folder_id.value = folder.dataset.dropFolder;
+            dragging.forEach((code) => {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'codes[]';
+                input.value = code;
+                dropForm.appendChild(input);
+            });
+            dropForm.submit();
+        });
+    });
+}

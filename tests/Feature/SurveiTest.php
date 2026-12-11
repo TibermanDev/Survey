@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Folder;
 use App\Models\Participant;
 use App\Models\Response;
 use App\Models\SurveyDay;
@@ -508,5 +509,64 @@ class SurveiTest extends TestCase
 
         // Kode pemulihan lama tidak berlaku lagi.
         $this->assertNull(app(ReportVault::class)->recover($recovery, 'x-123456'));
+    }
+
+    public function test_folder_karyawan_bisa_dibuat_diisi_dan_dihapus(): void
+    {
+        app(ReportVault::class)->setup(self::KEY);
+        $this->openDays(1);
+        $rani = $this->fillDay(null, 1, ['name' => 'Rani', 'division' => 'Fleet']);
+        $joko = $this->fillDay(null, 1, ['name' => 'Joko', 'division' => 'Sales']);
+        $this->openDays(2, 3, 4, 5, 6);
+        foreach ([2, 3, 4, 5] as $d) {
+            $this->fillDay($rani, $d);
+        }
+        $this->fillDay($rani, 6, [], ['q9' => 'Ya', 'q9_kontak' => '0812-3456-7890']);
+
+        // Tanpa kunci laporan: folder tidak bisa dibuka atau diubah.
+        $this->get('/laporan/folder')->assertRedirect('/laporan');
+        $this->post('/laporan/folder', ['name' => 'Rahasia'])->assertRedirect('/laporan');
+        $this->assertDatabaseMissing('report_folders', ['name' => 'Rahasia']);
+
+        $this->unlock();
+        $unprocessed = Folder::where('is_default', true)->value('id');
+        $interview = Folder::where('name', 'To be interviewed')->value('id');
+
+        // Karyawan baru otomatis ada di folder utama.
+        $this->get('/laporan/folder')->assertOk()
+            ->assertSee('Unprocessed')->assertSee('To be interviewed')->assertSee('Done interview')
+            ->assertSee('Rani')->assertSee('Joko');
+
+        // Kolom "Bersedia dihubungi": belum dijawab (Hari 6 belum diisi).
+        $this->get('/laporan/folder')->assertSee('Bersedia dihubungi')->assertSee('Belum menjawab')->assertSee('0812-3456-7890');
+
+        // Pindahkan Rani ke "To be interviewed".
+        $this->from('/laporan/folder')->post('/laporan/folder/pindah', ['folder_id' => $interview, 'codes' => [$rani]])
+            ->assertRedirect('/laporan/folder')->assertSessionHas('status', '1 karyawan dipindahkan ke folder "To be interviewed".');
+        $this->get("/laporan/folder?f=$interview")->assertSee('Rani')->assertDontSee('Joko');
+        $this->get('/laporan/folder')->assertSee('Joko')->assertDontSee('>Rani<', false);
+        $this->get("/laporan/karyawan/$rani")->assertSee('<option value="'.$interview.'" selected', false);
+        $this->get('/laporan/karyawan')->assertSee('To be interviewed');
+
+        // Folder buatan sendiri, nama tidak boleh kembar.
+        $this->post('/laporan/folder', ['name' => '  Perlu pendampingan  '])->assertSessionHas('status');
+        $this->post('/laporan/folder', ['name' => 'perlu pendampingan'])->assertSessionHasErrors('name');
+        $own = Folder::where('name', 'Perlu pendampingan')->value('id');
+        $this->post("/laporan/folder/$own/ubah", ['rename_name' => 'Pendampingan HR'])->assertSessionHas('status');
+        $this->post("/laporan/folder/$own/ubah", ['rename_name' => 'Unprocessed'])->assertSessionHasErrors('rename_name');
+        $this->post('/laporan/folder/pindah', ['folder_id' => $own, 'codes' => [$joko]]);
+        $this->assertSame($own, Participant::where('code', $joko)->value('folder_id'));
+
+        // Hapus folder: isinya kembali ke folder utama. Folder utama tidak bisa dihapus.
+        $this->post("/laporan/folder/$own/hapus")->assertSessionHas('status');
+        $this->assertDatabaseMissing('report_folders', ['id' => $own]);
+        $this->assertNull(Participant::where('code', $joko)->value('folder_id'));
+        $this->get('/laporan/folder')->assertSee('Joko');
+        $this->post("/laporan/folder/$unprocessed/hapus")->assertSessionHas('error');
+        $this->assertDatabaseHas('report_folders', ['id' => $unprocessed]);
+
+        // Kembali ke folder utama.
+        $this->post('/laporan/folder/pindah', ['folder_id' => $unprocessed, 'codes' => [$rani]]);
+        $this->assertNull(Participant::where('code', $rani)->value('folder_id'));
     }
 }
